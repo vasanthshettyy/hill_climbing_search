@@ -78,6 +78,17 @@ pre,
   font-variant-numeric: slashed-zero tabular-nums;
 }
 
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
 button,
 [role="tab"],
 [role="button"] {
@@ -130,6 +141,22 @@ textarea:focus-visible,
 
 ::view-transition-new(root) {
   z-index: 9999;
+  mask-image: radial-gradient(
+    circle,
+    rgba(0, 0, 0, 1) 42%,
+    rgba(0, 0, 0, 0.6) 66%,
+    rgba(0, 0, 0, 0.2) 84%,
+    transparent 100%
+  );
+  -webkit-mask-image: radial-gradient(
+    circle,
+    rgba(0, 0, 0, 1) 42%,
+    rgba(0, 0, 0, 0.6) 66%,
+    rgba(0, 0, 0, 0.2) 84%,
+    transparent 100%
+  );
+  mask-repeat: no-repeat;
+  -webkit-mask-repeat: no-repeat;
 }
 
 @media (prefers-reduced-motion: reduce) {
