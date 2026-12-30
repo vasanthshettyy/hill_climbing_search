@@ -173,12 +173,58 @@ export function ElevationStage({
           <g
             key={point.index}
             transform={`translate(${point.x}, ${drawY})`}
+            role={canClick ? 'button' : undefined}
+            tabIndex={canClick ? 0 : -1}
+            aria-label={
+              revealed
+                ? `Station S${point.index}, elevation ${point.height} meters${isCurrent ? ', current position' : canClick ? ', press to move here' : ''}`
+                : `Station S${point.index}, hidden by fog`
+            }
+            style={{
+              opacity: revealTerrain && !isCurrent && !isNeighbor && !isVisited ? 0.5 : 1,
+              transition: 'opacity 200ms ease-out',
+            }}
             className={canClick ? 'cursor-pointer' : 'cursor-default'}
             onClick={() => {
               if (canClick) onMoveTo(point.index)
             }}
+            onKeyDown={(event) => {
+              if (canClick && (event.key === 'Enter' || event.key === ' ')) {
+                event.preventDefault()
+                onMoveTo(point.index)
+              }
+            }}
           >
             <circle r={36} fill="transparent" />
+
+            {canClick && (
+              <g transform="translate(0, -40)" style={{ pointerEvents: 'none' }}>
+                <rect
+                  x={-12}
+                  y={-9}
+                  width={24}
+                  height={18}
+                  rx={4}
+                  fill="var(--bg-surface)"
+                  stroke={neighborRingColor}
+                  strokeWidth={1.25}
+                />
+                <text
+                  y={0.5}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  fill={neighborRingColor}
+                  style={{
+                    fontSize: '10px',
+                    fontWeight: 700,
+                    fontFamily: 'var(--font-mono)',
+                    userSelect: 'none',
+                  }}
+                >
+                  {isHigher ? '↑' : point.height === currentHeight ? '=' : '↓'}
+                </text>
+              </g>
+            )}
 
             {isCurrent && (
               <circle

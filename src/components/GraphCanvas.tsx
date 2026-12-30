@@ -58,7 +58,7 @@ function badgeMeta(status: StepStatus): { label: string; color: string; bg: stri
     return { label: 'GLOBAL PEAK', color: 'var(--positive)', bg: 'var(--bg-surface)' }
   }
   if (status === 'local_optimum') {
-    return { label: 'LOCAL TRAP', color: 'var(--danger)', bg: 'var(--bg-surface)' }
+    return { label: 'STUCK: LOCAL MAX', color: 'var(--danger)', bg: 'var(--bg-surface)' }
   }
   if (status === 'plateau') {
     return { label: 'PLATEAU', color: 'var(--accent)', bg: 'var(--bg-surface)' }
@@ -75,6 +75,7 @@ interface EdgeItemProps {
   target: GraphNode
   isTraversed: boolean
   neighborEval: NeighborEvaluation | null
+  isDimmed: boolean
   isDeleteMode: boolean
   onEdgeClick: (edgeId: string) => void
 }
@@ -85,6 +86,7 @@ const EdgeItem = memo(function EdgeItem({
   target,
   isTraversed,
   neighborEval,
+  isDimmed,
   isDeleteMode,
   onEdgeClick,
 }: EdgeItemProps) {
@@ -107,6 +109,7 @@ const EdgeItem = memo(function EdgeItem({
 
   return (
     <g
+      style={{ opacity: isDimmed ? 0.35 : 1, transition: 'opacity 200ms ease-out' }}
       className={isDeleteMode ? 'cursor-pointer' : undefined}
       onPointerDown={(event) => {
         if (!isDeleteMode) return
@@ -145,11 +148,14 @@ interface NodeItemProps {
   isConnectSource: boolean
   isCurrent: boolean
   isTraversed: boolean
+  isBestNext: boolean
+  isDimmed: boolean
   neighborEval: NeighborEvaluation | null
   finalBadge: { label: string; color: string; bg: string } | null
   isDeleteMode: boolean
   cursorClass: string
   onPointerDown: (event: React.PointerEvent<SVGGElement>, node: GraphNode) => void
+  onKeyboardActivate: (nodeId: string) => void
 }
 
 const NodeItem = memo(function NodeItem({
@@ -159,11 +165,14 @@ const NodeItem = memo(function NodeItem({
   isConnectSource,
   isCurrent,
   isTraversed,
+  isBestNext,
+  isDimmed,
   neighborEval,
   finalBadge,
   isDeleteMode,
   cursorClass,
   onPointerDown,
+  onKeyboardActivate,
 }: NodeItemProps) {
   let circleFill = 'var(--bg-surface)'
   let circleStroke = 'var(--border-hairline)'
@@ -200,13 +209,32 @@ const NodeItem = memo(function NodeItem({
         : 'var(--text-muted)'
   }
 
-  const badgeWidth = finalBadge ? Math.max(finalBadge.label.length * 6.8 + 14, 72) : 0
+  const badgeWidth = finalBadge ? Math.max(finalBadge.label.length * 6.8 + 16, 76) : 0
+  const neighborTag = neighborEval
+    ? isBestNext
+      ? { label: 'BEST', color: 'var(--positive)' }
+      : neighborEval.isBetter
+        ? { label: '↑', color: 'var(--positive)' }
+        : neighborEval.isEqual
+          ? { label: '=', color: 'var(--accent)' }
+          : { label: '↓', color: 'var(--text-muted)' }
+    : null
 
   return (
     <g
       transform={`translate(${node.x}, ${node.y})`}
+      role="button"
+      tabIndex={0}
+      aria-label={`Node ${node.label}, value ${node.value}${isStart ? ', start node' : ''}${isCurrent ? ', current node' : ''}`}
+      style={{ opacity: isDimmed ? 0.35 : 1, transition: 'opacity 200ms ease-out' }}
       className={cursorClass}
       onPointerDown={(event) => onPointerDown(event, node)}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault()
+          onKeyboardActivate(node.id)
+        }
+      }}
     >
       <circle r={42} fill="transparent" />
 
@@ -344,6 +372,36 @@ const NodeItem = memo(function NodeItem({
             }}
           >
             {finalBadge.label}
+          </text>
+        </g>
+      )}
+
+      {!finalBadge && neighborTag && (
+        <g transform="translate(0, -48)" style={{ pointerEvents: 'none' }}>
+          <rect
+            x={neighborTag.label.length > 1 ? -24 : -13}
+            y={-9.5}
+            width={neighborTag.label.length > 1 ? 48 : 26}
+            height={19}
+            rx={4}
+            fill="var(--bg-surface)"
+            stroke={neighborTag.color}
+            strokeWidth={1.25}
+          />
+          <text
+            y={0.5}
+            textAnchor="middle"
+            dominantBaseline="central"
+            fill={neighborTag.color}
+            style={{
+              fontSize: '10px',
+              fontWeight: 700,
+              letterSpacing: '0.04em',
+              fontFamily: 'var(--font-mono)',
+              userSelect: 'none',
+            }}
+          >
+            {neighborTag.label}
           </text>
         </g>
       )}
@@ -626,14 +684,18 @@ export function GraphCanvas({
               : evalByNodeId.get(edge.source) ?? null
             : null
 
+          const isTraversed = traversedEdgeKeys.has(edgeKey(edge.source, edge.target))
+          const isDimmed = isPlayback && activeStep !== null && !isTraversed && !isCurrentToNeighbor
+
           return (
             <EdgeItem
               key={edge.id}
               edge={edge}
               source={source}
               target={target}
-              isTraversed={traversedEdgeKeys.has(edgeKey(edge.source, edge.target))}
+              isTraversed={isTraversed}
               neighborEval={neighborEval}
+              isDimmed={isDimmed}
               isDeleteMode={!isPlayback && mode === 'delete'}
               onEdgeClick={onEdgeClick}
             />
@@ -644,6 +706,10 @@ export function GraphCanvas({
       <g>
         {nodes.map((node) => {
           const isCurrent = activeStep !== null && activeStep.currentNodeId === node.id
+          const isTraversed = traversedNodeIds.has(node.id)
+          const evalItem = activeStep && !isCurrent ? evalByNodeId.get(node.id) ?? null : null
+          const isBestNext = activeStep !== null && activeStep.nextNodeId === node.id
+          const isDimmed = isPlayback && activeStep !== null && !isCurrent && !isTraversed && evalItem === null
           return (
             <NodeItem
               key={node.id}
@@ -652,12 +718,17 @@ export function GraphCanvas({
               isSelected={!isPlayback && selectedNodeId === node.id}
               isConnectSource={!isPlayback && mode === 'connect' && connectSourceId === node.id}
               isCurrent={isCurrent}
-              isTraversed={traversedNodeIds.has(node.id)}
-              neighborEval={activeStep && !isCurrent ? evalByNodeId.get(node.id) ?? null : null}
+              isTraversed={isTraversed}
+              isBestNext={isBestNext}
+              isDimmed={isDimmed}
+              neighborEval={evalItem}
               finalBadge={isCurrent ? finalBadge : null}
               isDeleteMode={!isPlayback && mode === 'delete'}
               cursorClass={cursorClass}
               onPointerDown={handleNodePointerDown}
+              onKeyboardActivate={(nodeId) => {
+                if (!isPlayback) onNodeClick(nodeId)
+              }}
             />
           )
         })}

@@ -558,7 +558,7 @@ export function LearnView() {
                   role="tab"
                   aria-selected={isActive}
                   onClick={() => handleSelectScenario(scenario.id)}
-                  className={`flex shrink-0 cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-left text-[13px] font-medium whitespace-nowrap ${
+                  className={`flex min-h-[44px] shrink-0 cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-left text-[13px] font-medium whitespace-nowrap ${
                     isActive
                       ? 'border-accent bg-surface text-primary'
                       : 'border-hairline bg-surface/70 text-muted hover:bg-subtle hover:text-primary'
@@ -596,7 +596,7 @@ export function LearnView() {
             onClick={() => {
               window.location.hash = '#guide'
             }}
-            className="shrink-0 cursor-pointer rounded-md border border-hairline bg-surface px-2.5 py-1.5 text-xs font-medium text-muted hover:bg-subtle hover:text-primary"
+            className="min-h-[44px] shrink-0 cursor-pointer rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs font-medium text-muted hover:bg-subtle hover:text-primary"
           >
             Read Full Guide
           </button>
@@ -612,7 +612,7 @@ export function LearnView() {
               type="button"
               disabled={currentDone}
               onClick={activeElevation ? handleElevationBotStep : handleGraphBotStep}
-              className="cursor-pointer rounded border border-hairline bg-canvas px-2.5 py-1 text-xs font-medium text-primary hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-45"
+              className="min-h-[44px] cursor-pointer rounded border border-hairline bg-canvas px-3 py-1 text-xs font-medium text-primary hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-45"
             >
               Step as Bot
             </button>
@@ -624,7 +624,7 @@ export function LearnView() {
                 if (activeElevation) resetElevation(activeElevation)
                 else resetGraph(false)
               }}
-              className="cursor-pointer rounded border border-hairline bg-canvas px-2.5 py-1 text-xs font-medium text-muted hover:bg-subtle hover:text-primary"
+              className="min-h-[44px] cursor-pointer rounded border border-hairline bg-canvas px-3 py-1 text-xs font-medium text-muted hover:bg-subtle hover:text-primary"
             >
               Reset
             </button>
@@ -635,7 +635,7 @@ export function LearnView() {
               <button
                 type="button"
                 onClick={handleToggleReveal}
-                className={`cursor-pointer rounded border px-2.5 py-1 text-xs font-semibold ${
+                className={`min-h-[44px] cursor-pointer rounded border px-3 py-1 text-xs font-semibold ${
                   isAtAnyElevPeak && !elevState.reveal
                     ? 'border-accent bg-accent text-on-accent hover:opacity-90'
                     : elevState.reveal
@@ -651,7 +651,7 @@ export function LearnView() {
               <button
                 type="button"
                 onClick={handleRandomRestart}
-                className={`cursor-pointer rounded border px-2.5 py-1 text-xs font-semibold ${
+                className={`min-h-[44px] cursor-pointer rounded border px-3 py-1 text-xs font-semibold ${
                   isElevTrapped && elevState.reveal
                     ? 'border-accent bg-accent text-on-accent hover:opacity-90'
                     : 'border-hairline bg-canvas text-primary hover:bg-subtle'
@@ -759,12 +759,54 @@ export function LearnView() {
                       <g
                         key={node.id}
                         transform={`translate(${node.x}, ${node.y})`}
+                        role={isNeighbor ? 'button' : undefined}
+                        tabIndex={isNeighbor ? 0 : -1}
+                        aria-label={`Node ${node.label}, value ${node.value}${isCurrent ? ', current node' : isNeighbor ? ', press to move here' : ''}`}
+                        style={{
+                          opacity: !isCurrent && !isNeighbor && !isVisited ? 0.5 : 1,
+                          transition: 'opacity 200ms ease-out',
+                        }}
                         className={isNeighbor ? 'cursor-pointer' : 'cursor-default'}
                         onClick={() => {
                           if (isNeighbor) handleGraphMove(node.id)
                         }}
+                        onKeyDown={(event) => {
+                          if (isNeighbor && (event.key === 'Enter' || event.key === ' ')) {
+                            event.preventDefault()
+                            handleGraphMove(node.id)
+                          }
+                        }}
                       >
-                        <circle r={36} fill="transparent" />
+                        <circle r={40} fill="transparent" />
+
+                        {isNeighbor && (
+                          <g transform="translate(0, -44)" style={{ pointerEvents: 'none' }}>
+                            <rect
+                              x={-12}
+                              y={-9}
+                              width={24}
+                              height={18}
+                              rx={4}
+                              fill="var(--bg-surface)"
+                              stroke={neighborColor}
+                              strokeWidth={1.25}
+                            />
+                            <text
+                              y={0.5}
+                              textAnchor="middle"
+                              dominantBaseline="central"
+                              fill={neighborColor}
+                              style={{
+                                fontSize: '10px',
+                                fontWeight: 700,
+                                fontFamily: 'var(--font-mono)',
+                                userSelect: 'none',
+                              }}
+                            >
+                              {isHigher ? '↑' : isEqual ? '=' : '↓'}
+                            </text>
+                          </g>
+                        )}
 
                         {isCurrent && (
                           <circle
@@ -869,16 +911,16 @@ export function LearnView() {
 
           {currentDone && (
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-hairline bg-surface px-3.5 py-2.5">
-              <div className="flex min-w-0 items-center gap-2">
-                <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-positive" />
-                <p className="text-xs text-primary">
-                  Scenario verified. Continue when ready.
+              <div className="flex min-w-0 flex-1 items-start gap-2">
+                <span className="mt-1 inline-block h-2 w-2 shrink-0 rounded-full bg-positive" />
+                <p className="text-xs leading-relaxed text-primary">
+                  {activeScenario.takeaway}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={handleAdvance}
-                className="shrink-0 cursor-pointer rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-on-accent hover:opacity-90"
+                className="min-h-[44px] shrink-0 cursor-pointer rounded-md bg-accent px-4 py-2 text-xs font-semibold text-on-accent hover:opacity-90"
               >
                 {activeScenario.id === 'flat-ridge' ? 'Open Sandbox' : 'Next Scenario'}
               </button>
