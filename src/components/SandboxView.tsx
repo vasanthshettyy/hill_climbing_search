@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { GRAPH_PRESETS } from '../data/presets'
+import { encodeGraphState, type SharedGraphState } from '../engine/graphShare'
 import { solveHillClimbing } from '../engine/hillClimbing'
 import type {
   AlgorithmVariant,
@@ -10,6 +11,10 @@ import type {
   StepStatus,
 } from '../types/graph'
 import { GraphCanvas, type EditorMode } from './GraphCanvas'
+
+interface SandboxViewProps {
+  initialSharedState?: SharedGraphState | null
+}
 
 type MobileDockTab = 'build' | 'run' | 'steps'
 type SpeedOption = 0.5 | 1 | 2
@@ -66,11 +71,34 @@ function statusMeta(status: StepStatus): { label: string; colorClass: string } {
   return { label: 'START', colorClass: 'text-accent' }
 }
 
-export function SandboxView() {
-  const initial = useMemo(() => clonePreset(GRAPH_PRESETS[0].id), [])
+export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
+  const initial = useMemo(() => {
+    if (initialSharedState) {
+      return {
+        presetId: 'custom',
+        nodes: initialSharedState.nodes,
+        edges: initialSharedState.edges,
+        startNodeId: initialSharedState.startNodeId,
+        variant: initialSharedState.options.variant,
+        objective: initialSharedState.options.objective,
+        allowSideways: initialSharedState.options.allowSideways,
+      }
+    }
+    const preset = clonePreset(GRAPH_PRESETS[0].id)
+    return {
+      presetId: GRAPH_PRESETS[0].id,
+      nodes: preset.nodes,
+      edges: preset.edges,
+      startNodeId: preset.startNodeId,
+      variant: 'steepest' as AlgorithmVariant,
+      objective: preset.objective,
+      allowSideways: false,
+    }
+  }, [initialSharedState])
   const edgeCounterRef = useRef(100)
+  const shareTimerRef = useRef<number | null>(null)
 
-  const [presetId, setPresetId] = useState<string>(GRAPH_PRESETS[0].id)
+  const [presetId, setPresetId] = useState<string>(initial.presetId)
   const [nodes, setNodes] = useState<GraphNode[]>(initial.nodes)
   const [edges, setEdges] = useState<GraphEdge[]>(initial.edges)
   const [startNodeId, setStartNodeId] = useState<string>(initial.startNodeId)
@@ -78,10 +106,11 @@ export function SandboxView() {
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null)
   const [connectSourceId, setConnectSourceId] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [shareCopied, setShareCopied] = useState<boolean>(false)
 
-  const [variant, setVariant] = useState<AlgorithmVariant>('steepest')
+  const [variant, setVariant] = useState<AlgorithmVariant>(initial.variant)
   const [objective, setObjective] = useState<ObjectiveMode>(initial.objective)
-  const [allowSideways, setAllowSideways] = useState<boolean>(false)
+  const [allowSideways, setAllowSideways] = useState<boolean>(initial.allowSideways)
 
   const [solverResult, setSolverResult] = useState<SolverResult | null>(null)
   const [stepIndex, setStepIndex] = useState<number>(0)
@@ -216,7 +245,7 @@ export function SandboxView() {
   const handleCanvasAdd = useCallback(
     (x: number, y: number) => {
       if (nodes.length >= MAX_NODES) {
-        setNotice(`Node limit reached (${MAX_NODES} max).`)
+        setNotice(`Limit of ${MAX_NODES} nodes reached. Delete a node first.`)
         return
       }
       const label = getNextLabel(nodes)
@@ -315,7 +344,7 @@ export function SandboxView() {
 
   const handleRunSearch = () => {
     if (nodes.length === 0 || !startNodeId) {
-      setNotice('Add at least one node and set a start node first.')
+      setNotice('Add a node and set a start node first.')
       return
     }
     const result = solveHillClimbing(nodes, edges, startNodeId, {
@@ -368,20 +397,56 @@ export function SandboxView() {
     if (activeStep && solverResult) {
       return `Step ${activeStep.stepIndex + 1}/${solverResult.steps.length} · ${activeStep.explanation}`
     }
-    if (mode === 'move') return 'Drag nodes to move. Tap a node to edit its value.'
-    if (mode === 'add') return `Tap empty canvas to add a node (${nodes.length}/${MAX_NODES}).`
+    if (mode === 'move') return 'Drag to move. Tap node to edit value.'
+    if (mode === 'add') return `Tap canvas to add node (${nodes.length}/${MAX_NODES}).`
     if (mode === 'connect') {
       return connectSourceId
-        ? 'Tap a second node to toggle an edge.'
-        : 'Tap the first node to connect or disconnect an edge.'
+        ? 'Tap second node to toggle edge.'
+        : 'Tap first node to link.'
     }
-    if (mode === 'start') return 'Tap any node to set it as the start.'
-    return 'Tap any node or edge to delete it.'
+    if (mode === 'start') return 'Tap a node to set start.'
+    return 'Tap a node or edge to delete.'
   }, [activeStep, connectSourceId, mode, nodes.length, notice, solverResult])
 
   const tickerText = activeStep && solverResult
     ? `Step ${activeStep.stepIndex + 1}/${solverResult.steps.length} · ${activeStep.explanation}`
     : `${nodes.length} nodes · ${edges.length} edges · Ready to run`
+
+  useEffect(() => {
+    return () => {
+      if (shareTimerRef.current !== null) {
+        window.clearTimeout(shareTimerRef.current)
+      }
+    }
+  }, [])
+
+  const handleShareLink = async () => {
+    if (nodes.length === 0 || !startNodeId) {
+      setNotice('Add a node and set a start node before sharing.')
+      return
+    }
+    const encoded = encodeGraphState({
+      nodes,
+      edges,
+      startNodeId,
+      options: {
+        variant,
+        objective,
+        allowSideways,
+        maxSidewaysSteps: MAX_SIDEWAYS_STEPS,
+      },
+    })
+    const url = `${window.location.origin}${window.location.pathname}?g=${encoded}#sandbox`
+    try {
+      await navigator.clipboard.writeText(url)
+      setShareCopied(true)
+      setNotice(null)
+      if (shareTimerRef.current !== null) window.clearTimeout(shareTimerRef.current)
+      shareTimerRef.current = window.setTimeout(() => setShareCopied(false), 2000)
+    } catch {
+      window.prompt('Copy share link:', url)
+    }
+  }
 
   const renderModeToolbar = (compact = false) => (
     <div className="flex flex-wrap items-center gap-1.5">
@@ -423,6 +488,19 @@ export function SandboxView() {
         ))}
         <option value="clear">Clear canvas</option>
       </select>
+
+      <button
+        type="button"
+        disabled={nodes.length === 0 || !startNodeId}
+        onClick={handleShareLink}
+        className={`h-8 cursor-pointer rounded-md border px-2.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-45 ${
+          shareCopied
+            ? 'border-positive bg-surface text-positive'
+            : 'border-hairline bg-surface text-primary hover:bg-subtle'
+        }`}
+      >
+        {shareCopied ? 'Link Copied' : 'Copy Share Link'}
+      </button>
     </div>
   )
 
