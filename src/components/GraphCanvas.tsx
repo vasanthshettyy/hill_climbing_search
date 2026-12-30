@@ -1,4 +1,4 @@
-import { memo, useRef } from 'react'
+import { memo, useRef, useState } from 'react'
 import type { GraphEdge, GraphNode, NeighborEvaluation, SolverStep, StepStatus } from '../types/graph'
 
 export type EditorMode = 'move' | 'add' | 'connect' | 'start' | 'delete'
@@ -205,48 +205,48 @@ const NodeItem = memo(function NodeItem({
       className={cursorClass}
       onPointerDown={(event) => onPointerDown(event, node)}
     >
-      <circle r={36} fill="transparent" />
+      <circle r={42} fill="transparent" />
 
       {isCurrent && (
         <circle
-          r={34}
+          r={40}
           fill="var(--accent-soft)"
           stroke={finalBadge ? finalBadge.color : 'var(--accent)'}
-          strokeWidth={1.75}
+          strokeWidth={2}
         />
       )}
 
       {!isCurrent && evalStroke && (
         <circle
-          r={33}
+          r={39}
           fill="none"
           stroke={evalStroke}
-          strokeWidth={2}
+          strokeWidth={2.25}
           strokeDasharray="5 4"
         />
       )}
 
       {!isCurrent && !evalStroke && isConnectSource && (
         <circle
-          r={33}
+          r={39}
           fill="var(--accent-soft)"
           stroke="var(--accent)"
-          strokeWidth={1.75}
+          strokeWidth={2}
           strokeDasharray="4 3"
         />
       )}
 
       {!isCurrent && !evalStroke && !isConnectSource && isSelected && (
         <circle
-          r={32}
+          r={38}
           fill="var(--accent-soft)"
           stroke="var(--accent)"
-          strokeWidth={1.25}
+          strokeWidth={1.5}
         />
       )}
 
       <circle
-        r={26}
+        r={32}
         fill={circleFill}
         stroke={circleStroke}
         strokeWidth={strokeWidth}
@@ -254,12 +254,12 @@ const NodeItem = memo(function NodeItem({
       />
 
       <text
-        y={-6}
+        y={-8}
         textAnchor="middle"
         dominantBaseline="central"
         fill="var(--text-muted)"
         style={{
-          fontSize: '11px',
+          fontSize: '13px',
           fontWeight: 600,
           fontFamily: 'var(--font-sans)',
           userSelect: 'none',
@@ -270,13 +270,13 @@ const NodeItem = memo(function NodeItem({
       </text>
 
       <text
-        y={10}
+        y={11}
         textAnchor="middle"
         dominantBaseline="central"
         fill="var(--text-primary)"
         style={{
-          fontSize: '14px',
-          fontWeight: 600,
+          fontSize: '18px',
+          fontWeight: 700,
           fontFamily: 'var(--font-mono)',
           userSelect: 'none',
           pointerEvents: 'none',
@@ -286,16 +286,16 @@ const NodeItem = memo(function NodeItem({
       </text>
 
       {isStart && (
-        <g transform="translate(0, 38)" style={{ pointerEvents: 'none' }}>
+        <g transform="translate(0, 44)" style={{ pointerEvents: 'none' }}>
           <rect
-            x={-22}
-            y={-8}
-            width={44}
-            height={16}
+            x={-26}
+            y={-9}
+            width={52}
+            height={18}
             rx={4}
             fill="var(--bg-surface)"
             stroke="var(--accent)"
-            strokeWidth={1}
+            strokeWidth={1.25}
           />
           <text
             y={0.5}
@@ -303,8 +303,8 @@ const NodeItem = memo(function NodeItem({
             dominantBaseline="central"
             fill="var(--accent)"
             style={{
-              fontSize: '9px',
-              fontWeight: 600,
+              fontSize: '10px',
+              fontWeight: 700,
               letterSpacing: '0.06em',
               fontFamily: 'var(--font-mono)',
               userSelect: 'none',
@@ -316,12 +316,12 @@ const NodeItem = memo(function NodeItem({
       )}
 
       {finalBadge && (
-        <g transform="translate(0, -45)" style={{ pointerEvents: 'none' }}>
+        <g transform="translate(0, -51)" style={{ pointerEvents: 'none' }}>
           <rect
             x={-badgeWidth / 2}
-            y={-9.5}
+            y={-10}
             width={badgeWidth}
-            height={19}
+            height={20}
             rx={4}
             fill={finalBadge.bg}
             stroke={finalBadge.color}
@@ -333,7 +333,7 @@ const NodeItem = memo(function NodeItem({
             dominantBaseline="central"
             fill={finalBadge.color}
             style={{
-              fontSize: '9.5px',
+              fontSize: '10px',
               fontWeight: 600,
               letterSpacing: '0.06em',
               fontFamily: 'var(--font-mono)',
@@ -367,9 +367,12 @@ export function GraphCanvas({
   onCanvasAdd,
 }: GraphCanvasProps) {
   const svgRef = useRef<SVGSVGElement | null>(null)
+  const [zoom, setZoom] = useState(1)
+  const [pan, setPan] = useState({ x: 0, y: 0 })
   const dragRef = useRef<{
     pointerId: number
-    nodeId: string
+    kind: 'node' | 'pan'
+    nodeId?: string
     startX: number
     startY: number
     offsetX: number
@@ -414,6 +417,7 @@ export function GraphCanvas({
     svg.setPointerCapture(event.pointerId)
     dragRef.current = {
       pointerId: event.pointerId,
+      kind: 'node',
       nodeId: node.id,
       startX: pt.x,
       startY: pt.y,
@@ -428,12 +432,25 @@ export function GraphCanvas({
     const svg = svgRef.current
     if (!drag || !svg || drag.pointerId !== event.pointerId) return
 
+    if (drag.kind === 'pan') {
+      const rect = svg.getBoundingClientRect()
+      const vw = 1000 / zoom
+      const vh = 600 / zoom
+      const dx = ((event.clientX - drag.startX) / Math.max(rect.width, 1)) * vw
+      const dy = ((event.clientY - drag.startY) / Math.max(rect.height, 1)) * vh
+      setPan({
+        x: clamp(drag.offsetX - dx, -200, 1000 - vw + 200),
+        y: clamp(drag.offsetY - dy, -120, 600 - vh + 120),
+      })
+      return
+    }
+
     const pt = clientToSvgPoint(svg, event.clientX, event.clientY)
     const dist = Math.hypot(pt.x - drag.startX, pt.y - drag.startY)
     if (!drag.moved && dist > 4) {
       drag.moved = true
     }
-    if (drag.moved) {
+    if (drag.moved && drag.nodeId) {
       onMoveNode(
         drag.nodeId,
         clamp(Math.round(pt.x + drag.offsetX), 40, 960),
@@ -452,37 +469,76 @@ export function GraphCanvas({
     }
     dragRef.current = null
 
-    if (!drag.moved) {
+    if (drag.kind === 'node' && !drag.moved && drag.nodeId) {
       onNodeClick(drag.nodeId)
     }
   }
 
   const handleSvgPointerDown = (event: React.PointerEvent<SVGSVGElement>) => {
-    if (isPlayback) return
-    if (mode !== 'add') return
     const target = event.target as Element
     if (target.getAttribute('data-canvas-bg') !== 'true') return
 
     const svg = svgRef.current
     if (!svg) return
-    const pt = clientToSvgPoint(svg, event.clientX, event.clientY)
-    onCanvasAdd(clamp(Math.round(pt.x), 40, 960), clamp(Math.round(pt.y), 40, 560))
+
+    if (!isPlayback && mode === 'add') {
+      const pt = clientToSvgPoint(svg, event.clientX, event.clientY)
+      onCanvasAdd(clamp(Math.round(pt.x), 40, 960), clamp(Math.round(pt.y), 40, 560))
+      return
+    }
+
+    svg.setPointerCapture(event.pointerId)
+    dragRef.current = {
+      pointerId: event.pointerId,
+      kind: 'pan',
+      startX: event.clientX,
+      startY: event.clientY,
+      offsetX: pan.x,
+      offsetY: pan.y,
+      moved: false,
+    }
   }
 
+  const applyZoom = (nextZoom: number) => {
+    const clamped = clamp(Number(nextZoom.toFixed(2)), 0.75, 2.5)
+    const oldW = 1000 / zoom
+    const oldH = 600 / zoom
+    const newW = 1000 / clamped
+    const newH = 600 / clamped
+    setPan({
+      x: pan.x + (oldW - newW) / 2,
+      y: pan.y + (oldH - newH) / 2,
+    })
+    setZoom(clamped)
+  }
+
+  const handleResetView = () => {
+    setZoom(1)
+    setPan({ x: 0, y: 0 })
+  }
+
+  const vw = 1000 / zoom
+  const vh = 600 / zoom
+
   return (
-    <svg
-      ref={svgRef}
-      viewBox="0 0 1000 600"
-      preserveAspectRatio="xMidYMid meet"
-      onPointerDown={handleSvgPointerDown}
-      onPointerMove={handleSvgPointerMove}
-      onPointerUp={handleSvgPointerUp}
-      onPointerCancel={handleSvgPointerUp}
-      className={`h-full w-full touch-none select-none ${
-        !isPlayback && mode === 'add' ? 'cursor-crosshair' : ''
-      }`}
-    >
-      <rect x={0} y={0} width={1000} height={600} fill="transparent" data-canvas-bg="true" />
+    <div className="relative h-full w-full">
+      <svg
+        ref={svgRef}
+        viewBox={`${pan.x} ${pan.y} ${vw} ${vh}`}
+        preserveAspectRatio="xMidYMid meet"
+        onPointerDown={handleSvgPointerDown}
+        onPointerMove={handleSvgPointerMove}
+        onPointerUp={handleSvgPointerUp}
+        onPointerCancel={handleSvgPointerUp}
+        onWheel={(event) => {
+          event.preventDefault()
+          applyZoom(zoom * (event.deltaY < 0 ? 1.12 : 0.9))
+        }}
+        className={`h-full w-full touch-none select-none ${
+          !isPlayback && mode === 'add' ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'
+        }`}
+      >
+        <rect x={-500} y={-500} width={2000} height={1600} fill="transparent" data-canvas-bg="true" />
 
       <g>
         {edges.map((edge) => {
@@ -537,6 +593,34 @@ export function GraphCanvas({
           )
         })}
       </g>
-    </svg>
+      </svg>
+
+      <div className="pointer-events-auto absolute right-2 bottom-2 z-10 flex items-center gap-1 rounded-md border border-hairline bg-surface/95 p-1">
+        <button
+          type="button"
+          aria-label="Zoom out"
+          onClick={() => applyZoom(zoom * 0.85)}
+          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded bg-canvas font-mono text-sm font-semibold text-primary hover:bg-subtle"
+        >
+          −
+        </button>
+        <button
+          type="button"
+          aria-label="Reset zoom"
+          onClick={handleResetView}
+          className="h-8 cursor-pointer rounded bg-canvas px-2 font-mono text-xs font-medium text-muted hover:bg-subtle hover:text-primary"
+        >
+          {Math.round(zoom * 100)}%
+        </button>
+        <button
+          type="button"
+          aria-label="Zoom in"
+          onClick={() => applyZoom(zoom * 1.18)}
+          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded bg-canvas font-mono text-sm font-semibold text-primary hover:bg-subtle"
+        >
+          +
+        </button>
+      </div>
+    </div>
   )
 }
