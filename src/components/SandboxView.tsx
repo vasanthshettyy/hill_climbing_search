@@ -319,7 +319,11 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
     (nodeId: string) => {
       setNotice(null)
       if (mode === 'move') {
-        setSelectedNodeId((current) => (current === nodeId ? null : nodeId))
+        setSelectedNodeId((current) => {
+          const next = current === nodeId ? null : nodeId
+          if (next) setMobileTab('build')
+          return next
+        })
         return
       }
 
@@ -841,6 +845,96 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
     )
   }
 
+  const renderNodeEditor = () => {
+    if (!selectedNode || isPlayback || mode !== 'move') return null
+    return (
+      <>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <label className="flex items-center gap-1.5 text-[11px] font-medium text-muted">
+              <span>Name</span>
+              <input
+                type="text"
+                aria-label="Node label"
+                value={selectedNode.label}
+                onChange={(event) => handleUpdateNodeLabel(event.target.value)}
+                className="h-7 w-14 rounded border border-hairline bg-canvas px-2 font-mono text-xs font-semibold text-accent"
+              />
+            </label>
+            <label className="flex items-center gap-1.5 text-[11px] font-medium text-muted">
+              <span>Value</span>
+              <input
+                type="number"
+                aria-label={`Value for node ${selectedNode.label}`}
+                value={selectedNode.value}
+                onChange={(event) => handleUpdateNodeValue(Number(event.target.value))}
+                className="h-7 w-14 rounded border border-hairline bg-canvas px-1.5 text-center font-mono text-xs font-semibold text-primary"
+              />
+            </label>
+          </div>
+
+          <button
+            type="button"
+            aria-label="Close node editor"
+            onClick={() => setSelectedNodeId(null)}
+            className="cursor-pointer rounded px-2 py-1 text-xs font-medium text-muted hover:text-primary"
+          >
+            Done
+          </button>
+        </div>
+
+        {nodes.length > 1 && (
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="font-mono text-[11px] text-muted">Links:</span>
+            {nodes
+              .filter((other) => other.id !== selectedNode.id)
+              .map((other) => {
+                const connected = edges.some(
+                  (edge) =>
+                    edgeKey(edge.source, edge.target) === edgeKey(selectedNode.id, other.id),
+                )
+                return (
+                  <button
+                    key={other.id}
+                    type="button"
+                    onClick={() => handleToggleConnection(other.id)}
+                    className={`cursor-pointer rounded border px-2 py-0.5 font-mono text-xs font-medium ${
+                      connected
+                        ? 'border-accent bg-accent-soft text-accent'
+                        : 'border-hairline bg-canvas text-muted hover:text-primary'
+                    }`}
+                  >
+                    {other.label || '?'}
+                  </button>
+                )
+              })}
+          </div>
+        )}
+
+        <div className="flex items-center justify-between gap-2 border-t border-hairline pt-2">
+          <button
+            type="button"
+            disabled={startNodeId === selectedNode.id}
+            onClick={() => {
+              setStartNodeId(selectedNode.id)
+              setPresetId('custom')
+            }}
+            className="h-7 cursor-pointer rounded border border-hairline bg-canvas px-2.5 text-xs font-medium text-primary hover:bg-subtle disabled:cursor-default disabled:opacity-50"
+          >
+            {startNodeId === selectedNode.id ? 'Start Node' : 'Set as Start'}
+          </button>
+          <button
+            type="button"
+            onClick={handleDeleteSelectedNode}
+            className="h-7 cursor-pointer rounded border border-hairline bg-canvas px-2.5 text-xs font-medium text-danger hover:bg-subtle"
+          >
+            Delete Node
+          </button>
+        </div>
+      </>
+    )
+  }
+
   return (
     <main className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
       <section
@@ -896,90 +990,8 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
           />
 
           {selectedNode && !isPlayback && mode === 'move' && (
-            <div className="absolute bottom-3 left-3 z-20 flex w-[calc(100%-1.5rem)] max-w-sm flex-col gap-2.5 rounded-lg border border-hairline bg-surface p-3 sm:left-4">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <label className="flex items-center gap-1.5 text-[11px] font-medium text-muted">
-                    <span>Name</span>
-                    <input
-                      type="text"
-                      aria-label="Node label"
-                      value={selectedNode.label}
-                      onChange={(event) => handleUpdateNodeLabel(event.target.value)}
-                      className="h-7 w-14 rounded border border-hairline bg-canvas px-2 font-mono text-xs font-semibold text-accent"
-                    />
-                  </label>
-                  <label className="flex items-center gap-1.5 text-[11px] font-medium text-muted">
-                    <span>Value</span>
-                    <input
-                      type="number"
-                      aria-label={`Value for node ${selectedNode.label}`}
-                      value={selectedNode.value}
-                      onChange={(event) => handleUpdateNodeValue(Number(event.target.value))}
-                      className="h-7 w-14 rounded border border-hairline bg-canvas px-1.5 text-center font-mono text-xs font-semibold text-primary"
-                    />
-                  </label>
-                </div>
-
-                <button
-                  type="button"
-                  aria-label="Close node editor"
-                  onClick={() => setSelectedNodeId(null)}
-                  className="cursor-pointer rounded px-2 py-1 text-xs font-medium text-muted hover:text-primary"
-                >
-                  Done
-                </button>
-              </div>
-
-              {nodes.length > 1 && (
-                <div className="flex flex-wrap items-center gap-1">
-                  <span className="font-mono text-[11px] text-muted">Links:</span>
-                  {nodes
-                    .filter((other) => other.id !== selectedNode.id)
-                    .map((other) => {
-                      const connected = edges.some(
-                        (edge) =>
-                          edgeKey(edge.source, edge.target) ===
-                          edgeKey(selectedNode.id, other.id),
-                      )
-                      return (
-                        <button
-                          key={other.id}
-                          type="button"
-                          onClick={() => handleToggleConnection(other.id)}
-                          className={`cursor-pointer rounded border px-2 py-0.5 font-mono text-xs font-medium ${
-                            connected
-                              ? 'border-accent bg-accent-soft text-accent'
-                              : 'border-hairline bg-canvas text-muted hover:text-primary'
-                          }`}
-                        >
-                          {other.label || '?'}
-                        </button>
-                      )
-                    })}
-                </div>
-              )}
-
-              <div className="flex items-center justify-between gap-2 border-t border-hairline pt-2">
-                <button
-                  type="button"
-                  disabled={startNodeId === selectedNode.id}
-                  onClick={() => {
-                    setStartNodeId(selectedNode.id)
-                    setPresetId('custom')
-                  }}
-                  className="h-7 cursor-pointer rounded border border-hairline bg-canvas px-2.5 text-xs font-medium text-primary hover:bg-subtle disabled:cursor-default disabled:opacity-50"
-                >
-                  {startNodeId === selectedNode.id ? 'Start Node' : 'Set as Start'}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDeleteSelectedNode}
-                  className="h-7 cursor-pointer rounded border border-hairline bg-canvas px-2.5 text-xs font-medium text-danger hover:bg-subtle"
-                >
-                  Delete Node
-                </button>
-              </div>
+            <div className="absolute bottom-3 left-4 z-20 hidden w-full max-w-sm flex-col gap-2.5 rounded-lg border border-hairline bg-surface p-3 lg:flex">
+              {renderNodeEditor()}
             </div>
           )}
         </div>
@@ -1048,21 +1060,29 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
           </section>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto p-3.5 lg:hidden">
+        <div className="min-h-0 flex-1 overflow-y-auto p-3 lg:hidden">
           {mobileTab === 'build' && (
             <div className="flex flex-col gap-3">
-              <h2 className="text-[11px] font-semibold tracking-[0.08em] text-muted uppercase">
-                Tools & Presets
-              </h2>
-              {renderModeToolbar(true)}
-              <button
-                type="button"
-                disabled={nodes.length === 0 || !startNodeId || isPlayback}
-                onClick={handleRunSearch}
-                className="mt-1 min-h-[44px] w-full cursor-pointer rounded-md bg-accent px-3 py-2 text-xs font-semibold text-on-accent disabled:cursor-not-allowed disabled:opacity-45"
-              >
-                Run Search
-              </button>
+              {selectedNode && !isPlayback && mode === 'move' ? (
+                <div className="flex flex-col gap-2.5 rounded-lg border border-hairline bg-canvas p-2.5">
+                  {renderNodeEditor()}
+                </div>
+              ) : (
+                <>
+                  <h2 className="text-[11px] font-semibold tracking-[0.08em] text-muted uppercase">
+                    Tools & Presets
+                  </h2>
+                  {renderModeToolbar(true)}
+                  <button
+                    type="button"
+                    disabled={nodes.length === 0 || !startNodeId || isPlayback}
+                    onClick={handleRunSearch}
+                    className="h-8 w-full cursor-pointer rounded-md bg-accent px-3 text-xs font-semibold text-on-accent disabled:cursor-not-allowed disabled:opacity-45"
+                  >
+                    Run Search
+                  </button>
+                </>
+              )}
             </div>
           )}
           {mobileTab === 'run' && (
