@@ -107,9 +107,9 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
   const [notice, setNotice] = useState<string | null>(null)
   const [shareCopied, setShareCopied] = useState<boolean>(false)
 
-  const [variant, setVariant] = useState<AlgorithmVariant>(initial.variant)
-  const [objective, setObjective] = useState<ObjectiveMode>(initial.objective)
-  const [allowSideways, setAllowSideways] = useState<boolean>(initial.allowSideways)
+  const [variant] = useState<AlgorithmVariant>(initial.variant)
+  const [objective] = useState<ObjectiveMode>(initial.objective)
+  const [allowSideways] = useState<boolean>(initial.allowSideways)
 
   const [solverResult, setSolverResult] = useState<SolverResult | null>(null)
   const [stepIndex, setStepIndex] = useState<number>(0)
@@ -381,7 +381,6 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
     setNodes(next.nodes)
     setEdges(next.edges)
     setStartNodeId(next.startNodeId)
-    setObjective(next.objective)
     setMode('move')
   }
 
@@ -737,72 +736,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
   )
 
   const renderAlgorithmControls = () => (
-    <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-2 gap-1 rounded-md border border-hairline bg-canvas p-0.5">
-        <button
-          type="button"
-          disabled={isPlayback}
-          onClick={() => setVariant('steepest')}
-          className={`h-8 cursor-pointer rounded-[5px] px-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
-            variant === 'steepest'
-              ? 'border border-hairline bg-surface text-accent'
-              : 'border border-transparent text-muted hover:text-primary'
-          }`}
-        >
-          Steepest-Ascent
-        </button>
-        <button
-          type="button"
-          disabled={isPlayback}
-          onClick={() => setVariant('simple')}
-          className={`h-8 cursor-pointer rounded-[5px] px-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
-            variant === 'simple'
-              ? 'border border-hairline bg-surface text-accent'
-              : 'border border-transparent text-muted hover:text-primary'
-          }`}
-        >
-          Simple
-        </button>
-      </div>
-
-      <div className="grid grid-cols-2 gap-1 rounded-md border border-hairline bg-canvas p-0.5">
-        <button
-          type="button"
-          disabled={isPlayback}
-          onClick={() => setObjective('maximize')}
-          className={`h-8 cursor-pointer rounded-[5px] px-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
-            objective === 'maximize'
-              ? 'border border-hairline bg-surface text-primary'
-              : 'border border-transparent text-muted hover:text-primary'
-          }`}
-        >
-          Maximize
-        </button>
-        <button
-          type="button"
-          disabled={isPlayback}
-          onClick={() => setObjective('minimize')}
-          className={`h-8 cursor-pointer rounded-[5px] px-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
-            objective === 'minimize'
-              ? 'border border-hairline bg-surface text-primary'
-              : 'border border-transparent text-muted hover:text-primary'
-          }`}
-        >
-          Minimize
-        </button>
-      </div>
-
-      <label className="flex h-8 cursor-pointer items-center justify-between rounded-md border border-hairline bg-canvas px-2.5 text-xs">
-        <span className="text-primary">Sideways Moves (max {MAX_SIDEWAYS_STEPS})</span>
-        <input
-          type="checkbox"
-          checked={allowSideways}
-          disabled={isPlayback}
-          onChange={(event) => setAllowSideways(event.target.checked)}
-          className="h-3.5 w-3.5 accent-[var(--accent)] disabled:cursor-not-allowed"
-        />
-      </label>
-
+    <div className="flex flex-col gap-2">
       {isPlayback ? (
         <button
           type="button"
