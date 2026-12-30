@@ -52,7 +52,7 @@ export function ElevationStage({
   const isRevealed = (index: number) =>
     revealTerrain || visitedIndices.has(index) || Math.abs(index - currentIndex) <= 1
 
-  const contourLevels = [0.25, 0.5, 0.75, 1]
+  const gridLevels = [0.25, 0.5, 0.75, 1]
 
   return (
     <ZoomableSvg
@@ -60,7 +60,7 @@ export function ElevationStage({
       baseHeight={400}
       ariaLabel={`${scenario.title} elevation profile`}
     >
-      {contourLevels.map((ratio) => {
+      {gridLevels.map((ratio) => {
         const y = bottomY - ratio * (bottomY - topY)
         return (
           <line

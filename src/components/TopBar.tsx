@@ -60,7 +60,7 @@ export function TopBar({
           />
         </svg>
         <span className="hidden truncate text-[15px] font-semibold tracking-[-0.025em] text-primary sm:inline">
-          Contour
+          Hill Climbing
         </span>
       </a>
 

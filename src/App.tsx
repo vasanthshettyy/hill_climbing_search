@@ -7,7 +7,7 @@ import { TourOverlay, type TourMobileTab } from './components/TourOverlay'
 import { decodeGraphState } from './engine/graphShare'
 import { useTheme } from './hooks/useTheme'
 
-const TOUR_STORAGE_KEY = 'contour-tour-done'
+const TOUR_STORAGE_KEY = 'hill-climbing-tour-done'
 
 function shouldAutoOpenTour(): boolean {
   try {

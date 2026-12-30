@@ -20,7 +20,7 @@ export const TOUR_STEPS: TourStep[] = [
     id: 'welcome',
     view: 'learn',
     badge: 'WELCOME',
-    title: 'Welcome to Contour',
+    title: 'Welcome to Hill Climbing',
     body: 'This website teaches Hill Climbing search in a simple, visual way. You can learn by playing, build your own graphs, and read the full guide in plain words.',
     tip: 'You can press Skip at the top right anytime, or tap the ? button in the header to watch this tour again.',
   },

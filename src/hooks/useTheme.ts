@@ -8,7 +8,7 @@ export interface ThemeOrigin {
   y: number
 }
 
-const STORAGE_KEY = 'contour-theme'
+const STORAGE_KEY = 'hill-climbing-theme'
 
 function readInitialTheme(): ThemeMode {
   if (typeof document !== 'undefined') {
