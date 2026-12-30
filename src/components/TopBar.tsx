@@ -1,4 +1,4 @@
-import type { ThemeMode } from '../hooks/useTheme'
+import type { ThemeMode, ThemeOrigin } from '../hooks/useTheme'
 
 export type AppView = 'learn' | 'guide' | 'sandbox'
 
@@ -6,7 +6,7 @@ interface TopBarProps {
   activeView: AppView
   onSelectView: (view: AppView) => void
   theme: ThemeMode
-  onToggleTheme: () => void
+  onToggleTheme: (origin?: ThemeOrigin) => void
 }
 
 const TABS: { id: AppView; label: string }[] = [
@@ -88,7 +88,13 @@ export function TopBar({ activeView, onSelectView, theme, onToggleTheme }: TopBa
 
       <button
         type="button"
-        onClick={onToggleTheme}
+        onClick={(event) => {
+          const rect = event.currentTarget.getBoundingClientRect()
+          onToggleTheme({
+            x: rect.left + rect.width / 2,
+            y: rect.top + rect.height / 2,
+          })
+        }}
         aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
         title={theme === 'dark' ? 'Light theme' : 'Dark theme'}
         className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center justify-self-end rounded-md border border-hairline bg-canvas text-muted hover:bg-subtle hover:text-primary"
