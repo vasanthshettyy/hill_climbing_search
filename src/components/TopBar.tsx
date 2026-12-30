@@ -59,7 +59,7 @@ export function TopBar({ activeView, onSelectView, theme, onToggleTheme }: TopBa
           role="tab"
           aria-selected={activeView === 'learn'}
           onClick={() => onSelectView('learn')}
-          className={`cursor-pointer rounded-[5px] px-2.5 py-1.5 text-[12px] font-medium sm:px-3.5 sm:text-[13px] ${
+          className={`cursor-pointer rounded-[5px] px-3 py-1.5 text-[13px] font-medium sm:px-4 sm:text-[14px] ${
             activeView === 'learn'
               ? 'border border-hairline bg-surface text-accent'
               : 'border border-transparent text-muted hover:text-primary'
@@ -70,28 +70,28 @@ export function TopBar({ activeView, onSelectView, theme, onToggleTheme }: TopBa
         <button
           type="button"
           role="tab"
-          aria-selected={activeView === 'guide'}
-          onClick={() => onSelectView('guide')}
-          className={`cursor-pointer rounded-[5px] px-2.5 py-1.5 text-[12px] font-medium sm:px-3.5 sm:text-[13px] ${
-            activeView === 'guide'
-              ? 'border border-hairline bg-surface text-accent'
-              : 'border border-transparent text-muted hover:text-primary'
-          }`}
-        >
-          Guide
-        </button>
-        <button
-          type="button"
-          role="tab"
           aria-selected={activeView === 'sandbox'}
           onClick={() => onSelectView('sandbox')}
-          className={`cursor-pointer rounded-[5px] px-2.5 py-1.5 text-[12px] font-medium sm:px-3.5 sm:text-[13px] ${
+          className={`cursor-pointer rounded-[5px] px-3 py-1.5 text-[13px] font-medium sm:px-4 sm:text-[14px] ${
             activeView === 'sandbox'
               ? 'border border-hairline bg-surface text-accent'
               : 'border border-transparent text-muted hover:text-primary'
           }`}
         >
           Sandbox
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeView === 'guide'}
+          onClick={() => onSelectView('guide')}
+          className={`cursor-pointer rounded-[5px] px-3 py-1.5 text-[13px] font-medium sm:px-4 sm:text-[14px] ${
+            activeView === 'guide'
+              ? 'border border-hairline bg-surface text-accent'
+              : 'border border-transparent text-muted hover:text-primary'
+          }`}
+        >
+          Guide
         </button>
       </nav>
 
