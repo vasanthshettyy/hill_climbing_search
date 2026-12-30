@@ -84,8 +84,8 @@ export function useTheme() {
           webkitMaskPosition: [`${startX}px ${startY}px`, `${endX}px ${endY}px`],
         } as Keyframe[] | PropertyIndexedKeyframes,
         {
-          duration: 900,
-          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          duration: 1600,
+          easing: 'cubic-bezier(0.32, 0.72, 0.2, 1)',
           fill: 'forwards',
           pseudoElement: '::view-transition-new(root)',
         },
