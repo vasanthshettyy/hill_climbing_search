@@ -53,6 +53,20 @@ function formatChecked(evaluated: NeighborEvaluation[]): string {
   return `Checked ${evaluated.map((n) => `${n.label} (${n.value})`).join(', ')}.`
 }
 
+function formatSignedDelta(delta: number): string {
+  return delta > 0 ? `+${delta}` : String(delta)
+}
+
+function buildComparison(current: GraphNode, evaluated: NeighborEvaluation[]): string {
+  if (evaluated.length === 0) {
+    return `Current ${current.label} (${current.value}). No neighbors.`
+  }
+  const items = evaluated.map(
+    (n) => `${n.label} (${n.value}, ${formatSignedDelta(n.value - current.value)})`,
+  )
+  return `Current ${current.label} (${current.value}). Neighbors: ${items.join(', ')}.`
+}
+
 export function solveHillClimbing(
   nodes: GraphNode[],
   edges: GraphEdge[],
@@ -95,6 +109,12 @@ export function solveHillClimbing(
         nextNodeId: null,
         status: 'step_limit',
         explanation: `At ${current.label} (${current.value}). Reached step limit (${maxSteps}).`,
+        reasoning: {
+          rule: 'Termination',
+          comparison: `Current ${current.label} (${current.value}). Step cap: ${maxSteps}.`,
+          why: `Hit the safety cap of ${maxSteps} steps to prevent an infinite loop.`,
+          delta: null,
+        },
       })
       break
     }
@@ -132,7 +152,19 @@ export function solveHillClimbing(
     totalEvaluations += evaluatedNeighbors.length
 
     if (chosenBetter) {
-      const status: StepStatus = steps.length === 0 ? 'start' : 'climbing'
+      const isStart = steps.length === 0
+      const status: StepStatus = isStart ? 'start' : 'climbing'
+      const moveDelta = chosenBetter.value - current.value
+      const betterWord = options.objective === 'maximize' ? 'higher' : 'lower'
+      const directionWord = options.objective === 'maximize' ? 'gain' : 'drop'
+      const moveNote =
+        options.variant === 'simple'
+          ? `It checked neighbors in label order and committed to ${chosenBetter.label} (${formatSignedDelta(moveDelta)}), the first ${betterWord} neighbor, without inspecting the remaining ones.`
+          : `It checked all ${evaluatedNeighbors.length} neighbor${evaluatedNeighbors.length === 1 ? '' : 's'} and picked ${chosenBetter.label} for the largest ${directionWord} (${formatSignedDelta(moveDelta)}), discarding other branches permanently.`
+      const why = isStart
+        ? `Hill Climbing starts at ${current.label} with no map of the rest of the graph and zero memory of past states. ${moveNote}`
+        : moveNote
+
       steps.push({
         stepIndex: steps.length,
         currentNodeId: currentId,
@@ -140,6 +172,16 @@ export function solveHillClimbing(
         nextNodeId: chosenBetter.nodeId,
         status,
         explanation: `At ${current.label} (${current.value}). ${formatChecked(evaluatedNeighbors)} Moved to ${chosenBetter.label} (${chosenBetter.value}).`,
+        reasoning: {
+          rule: isStart
+            ? 'Start'
+            : options.variant === 'simple'
+              ? 'Simple First-Better'
+              : 'Steepest-Ascent',
+          comparison: buildComparison(current, evaluatedNeighbors),
+          why,
+          delta: isStart ? null : moveDelta,
+        },
       })
       sidewaysCount = 0
       currentId = chosenBetter.nodeId
@@ -153,6 +195,8 @@ export function solveHillClimbing(
       : undefined
 
     if (unvisitedEqual) {
+      const nextSidewaysCount = sidewaysCount + 1
+      const betterWord = options.objective === 'maximize' ? 'higher' : 'lower'
       steps.push({
         stepIndex: steps.length,
         currentNodeId: currentId,
@@ -160,8 +204,14 @@ export function solveHillClimbing(
         nextNodeId: unvisitedEqual.nodeId,
         status: 'sideways',
         explanation: `At ${current.label} (${current.value}). ${formatChecked(evaluatedNeighbors)} Sideways move to ${unvisitedEqual.label} (${unvisitedEqual.value}).`,
+        reasoning: {
+          rule: 'Sideways Escape',
+          comparison: buildComparison(current, evaluatedNeighbors),
+          why: `No strictly ${betterWord} neighbor existed, so it moved to equal-value unvisited neighbor ${unvisitedEqual.label} to try crossing a flat plateau (${nextSidewaysCount}/${options.maxSidewaysSteps} sideways steps used).`,
+          delta: unvisitedEqual.value - current.value,
+        },
       })
-      sidewaysCount += 1
+      sidewaysCount = nextSidewaysCount
       currentId = unvisitedEqual.nodeId
       visited.add(currentId)
       path.push(currentId)
@@ -176,12 +226,24 @@ export function solveHillClimbing(
         ? 'plateau'
         : 'local_optimum'
 
+    const optimumWord = options.objective === 'maximize' ? 'maximum' : 'minimum'
+    const peakWord = options.objective === 'maximize' ? 'highest' : 'lowest'
+    const worseWord = options.objective === 'maximize' ? 'lower' : 'higher'
     const stopReason =
       finalStatus === 'global_optimum'
-        ? `Stopped at global ${options.objective === 'maximize' ? 'maximum' : 'minimum'}.`
+        ? `Stopped at global ${optimumWord}.`
         : finalStatus === 'plateau'
           ? 'Stopped on plateau.'
-          : `Stopped at local ${options.objective === 'maximize' ? 'maximum' : 'minimum'}.`
+          : `Stopped at local ${optimumWord}.`
+
+    const why =
+      finalStatus === 'global_optimum'
+        ? `No neighbor improves on ${current.value}, so search terminates. In this graph, this value happens to be the ${peakWord} overall.`
+        : finalStatus === 'plateau'
+          ? options.allowSideways
+            ? `The best neighbors tie ${current.value} and sideways moves are exhausted (${sidewaysCount}/${options.maxSidewaysSteps}) or already visited, leaving the search unable to detect a better slope beyond this flat region.`
+            : `The best neighbors tie ${current.value} and sideways moves are disabled, leaving the algorithm unable to detect a better slope beyond this flat region.`
+          : `Every neighbor is ${worseWord} than ${current.value}, forcing a stop even though ${globalBestValue} exists elsewhere. Hill Climbing cannot backtrack or look beyond immediate neighbors.`
 
     steps.push({
       stepIndex: steps.length,
@@ -190,6 +252,12 @@ export function solveHillClimbing(
       nextNodeId: null,
       status: finalStatus,
       explanation: `At ${current.label} (${current.value}). ${formatChecked(evaluatedNeighbors)} ${stopReason}`,
+      reasoning: {
+        rule: 'Termination',
+        comparison: buildComparison(current, evaluatedNeighbors),
+        why,
+        delta: null,
+      },
     })
     break
   }

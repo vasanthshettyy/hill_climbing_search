@@ -33,6 +33,13 @@ export interface NeighborEvaluation {
   isEqual: boolean
 }
 
+export interface StepReasoning {
+  rule: string
+  comparison: string
+  why: string
+  delta: number | null
+}
+
 export interface SolverStep {
   stepIndex: number
   currentNodeId: string
@@ -40,6 +47,7 @@ export interface SolverStep {
   nextNodeId: string | null
   status: StepStatus
   explanation: string
+  reasoning: StepReasoning
 }
 
 export interface SolverOptions {
