@@ -7,6 +7,7 @@ import {
 } from '../data/scenarios'
 import type { GraphNode } from '../types/graph'
 import { ElevationStage } from './ElevationStage'
+import { ZoomableSvg } from './ZoomableSvg'
 
 function edgeKey(a: string, b: string): string {
   return a < b ? `${a}::${b}` : `${b}::${a}`
@@ -217,7 +218,7 @@ export function LearnView() {
         ? isGlobal
           ? `Confirmed global peak at S${targetIndex} (${nextHeight}m).`
           : `Trapped at S${targetIndex} (${nextHeight}m). Algorithm returns ${nextHeight}m as its goal.`
-        : `Stopped at S${targetIndex} (${nextHeight}m) and treats it as the goal. Reveal Terrain to check if a taller peak exists.`
+        : `Stopped at S${targetIndex} (${nextHeight}m) and treats it as the goal. Reveal Graph to check if a taller peak exists.`
       : `Climbed to S${targetIndex} (${nextHeight}m).`
 
     setElevState({
@@ -284,7 +285,7 @@ export function LearnView() {
             ? isAtElevGlobalPeak
               ? 'Bot stops: global peak already confirmed.'
               : 'Bot is trapped: no higher neighbor. Try Random Restart.'
-            : 'Bot stops: no higher neighbor visible. Reveal Terrain to verify.',
+            : 'Bot stops: no higher neighbor visible. Reveal Graph to verify.',
         ),
       }))
       return
@@ -456,7 +457,7 @@ export function LearnView() {
         return {
           label: 'ALGORITHM RETURNS THIS PEAK',
           tone: 'text-accent',
-          text: `Stopped at S${elevState.index} (${activeElevation.heights[elevState.index]}m). Because no neighbor is higher, the algorithm treats this peak as its goal and returns ${activeElevation.heights[elevState.index]}m. That is its drawback—click Reveal Terrain to see if it missed a taller peak.`,
+          text: `Stopped at S${elevState.index} (${activeElevation.heights[elevState.index]}m). Because no neighbor is higher, the algorithm treats this peak as its goal and returns ${activeElevation.heights[elevState.index]}m. That is its drawback—click Reveal Graph to see if it missed a taller peak.`,
         }
       }
       if (isElevTrapped && elevState.reveal) {
@@ -470,7 +471,7 @@ export function LearnView() {
         return {
           label: 'STEP 1 · START',
           tone: 'text-accent',
-          text: `You are at S${elevState.index} (${activeElevation.heights[elevState.index]}m). Compare only the dashed neighbors beside you and tap the taller one (or click Step as Bot).`,
+          text: `You are at S${elevState.index} (${activeElevation.heights[elevState.index]}m). Compare only the dashed neighbors beside you and tap the taller one (or click Next Step →).`,
         }
       }
       return {
@@ -614,7 +615,7 @@ export function LearnView() {
               onClick={activeElevation ? handleElevationBotStep : handleGraphBotStep}
               className="h-7 cursor-pointer rounded border border-hairline bg-canvas px-2.5 text-xs font-medium text-primary hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-45"
             >
-              Step as Bot
+              Next Step →
             </button>
 
             <button
@@ -643,7 +644,7 @@ export function LearnView() {
                       : 'border-hairline bg-canvas text-muted hover:bg-subtle hover:text-primary'
                 }`}
               >
-                {elevState.reveal ? 'Hide Terrain' : 'Reveal Terrain'}
+                {elevState.reveal ? 'Hide Graph' : 'Reveal Graph'}
               </button>
             )}
 
@@ -693,7 +694,7 @@ export function LearnView() {
             <p className="mt-1 text-xs leading-relaxed text-primary">{coachStep.text}</p>
           </div>
 
-          <div className="min-h-0 flex-1 p-2 sm:p-3">
+          <div className="min-h-0 flex-1 p-1 sm:p-3">
             {activeElevation ? (
               <ElevationStage
                 scenario={activeElevation}
@@ -706,11 +707,10 @@ export function LearnView() {
                 onMoveTo={handleElevationMove}
               />
             ) : (
-              <svg
-                viewBox="0 0 1000 600"
-                preserveAspectRatio="xMidYMid meet"
-                className="h-full w-full touch-none select-none"
-                aria-label="Flat Ridge graph scenario"
+              <ZoomableSvg
+                baseWidth={1000}
+                baseHeight={600}
+                ariaLabel="Flat Ridge graph scenario"
               >
                 <g>
                   {s3.edges.map((edge) => {
@@ -810,25 +810,25 @@ export function LearnView() {
 
                         {isCurrent && (
                           <circle
-                            r={34}
+                            r={40}
                             fill="var(--accent-soft)"
                             stroke={badge ? badge.color : 'var(--accent)'}
-                            strokeWidth={2}
+                            strokeWidth={2.25}
                           />
                         )}
 
                         {isNeighbor && (
                           <circle
-                            r={33}
+                            r={39}
                             fill="none"
                             stroke={neighborColor}
-                            strokeWidth={2}
+                            strokeWidth={2.25}
                             strokeDasharray="5 4"
                           />
                         )}
 
                         <circle
-                          r={26}
+                          r={32}
                           fill={isCurrent ? 'var(--bg-subtle)' : 'var(--bg-surface)'}
                           stroke={
                             badge
@@ -837,16 +837,16 @@ export function LearnView() {
                                 ? 'var(--accent)'
                                 : 'var(--border-hairline)'
                           }
-                          strokeWidth={isCurrent ? 2.5 : 1.75}
+                          strokeWidth={isCurrent ? 2.5 : 2}
                         />
 
                         <text
-                          y={-6}
+                          y={-8}
                           textAnchor="middle"
                           dominantBaseline="central"
                           fill="var(--text-muted)"
                           style={{
-                            fontSize: '11px',
+                            fontSize: '13px',
                             fontWeight: 600,
                             fontFamily: 'var(--font-sans)',
                             userSelect: 'none',
@@ -857,13 +857,13 @@ export function LearnView() {
                         </text>
 
                         <text
-                          y={10}
+                          y={11}
                           textAnchor="middle"
                           dominantBaseline="central"
                           fill="var(--text-primary)"
                           style={{
-                            fontSize: '14px',
-                            fontWeight: 600,
+                            fontSize: '18px',
+                            fontWeight: 700,
                             fontFamily: 'var(--font-mono)',
                             userSelect: 'none',
                             pointerEvents: 'none',
@@ -873,7 +873,7 @@ export function LearnView() {
                         </text>
 
                         {badge && (
-                          <g transform="translate(0, -45)" style={{ pointerEvents: 'none' }}>
+                          <g transform="translate(0, -52)" style={{ pointerEvents: 'none' }}>
                             <rect
                               x={-54}
                               y={-10}
@@ -905,7 +905,7 @@ export function LearnView() {
                     )
                   })}
                 </g>
-              </svg>
+              </ZoomableSvg>
             )}
           </div>
 

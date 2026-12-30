@@ -1,4 +1,5 @@
 import type { ElevationScenario } from '../data/scenarios'
+import { ZoomableSvg } from './ZoomableSvg'
 
 interface ElevationStageProps {
   scenario: ElevationScenario
@@ -54,11 +55,10 @@ export function ElevationStage({
   const contourLevels = [0.25, 0.5, 0.75, 1]
 
   return (
-    <svg
-      viewBox="0 0 1000 400"
-      preserveAspectRatio="xMidYMid meet"
-      className="h-full w-full touch-none select-none"
-      aria-label={`${scenario.title} elevation profile`}
+    <ZoomableSvg
+      baseWidth={1000}
+      baseHeight={400}
+      ariaLabel={`${scenario.title} elevation profile`}
     >
       {contourLevels.map((ratio) => {
         const y = bottomY - ratio * (bottomY - topY)
@@ -195,15 +195,15 @@ export function ElevationStage({
               }
             }}
           >
-            <circle r={36} fill="transparent" />
+            <circle r={42} fill="transparent" />
 
             {canClick && (
-              <g transform="translate(0, -40)" style={{ pointerEvents: 'none' }}>
+              <g transform="translate(0, -48)" style={{ pointerEvents: 'none' }}>
                 <rect
-                  x={-12}
-                  y={-9}
-                  width={24}
-                  height={18}
+                  x={-13}
+                  y={-10}
+                  width={26}
+                  height={20}
                   rx={4}
                   fill="var(--bg-surface)"
                   stroke={neighborRingColor}
@@ -215,7 +215,7 @@ export function ElevationStage({
                   dominantBaseline="central"
                   fill={neighborRingColor}
                   style={{
-                    fontSize: '10px',
+                    fontSize: '12px',
                     fontWeight: 700,
                     fontFamily: 'var(--font-mono)',
                     userSelect: 'none',
@@ -228,28 +228,28 @@ export function ElevationStage({
 
             {isCurrent && (
               <circle
-                r={31}
+                r={36}
                 fill="var(--accent-soft)"
                 stroke={statusBadge ? statusBadge.color : 'var(--accent)'}
-                strokeWidth={2}
+                strokeWidth={2.25}
               />
             )}
 
             {canClick && (
               <circle
-                r={29}
+                r={34}
                 fill="none"
                 stroke={neighborRingColor}
-                strokeWidth={2}
+                strokeWidth={2.25}
                 strokeDasharray="5 4"
               />
             )}
 
             <circle
-              r={20}
+              r={26}
               fill={isCurrent ? 'var(--bg-subtle)' : 'var(--bg-surface)'}
               stroke={circleStroke}
-              strokeWidth={isCurrent ? 2.5 : revealed ? 1.75 : 1.25}
+              strokeWidth={isCurrent ? 2.5 : revealed ? 2 : 1.5}
               strokeDasharray={revealed ? undefined : '4 3'}
             />
 
@@ -259,8 +259,8 @@ export function ElevationStage({
               dominantBaseline="central"
               fill={revealed ? 'var(--text-primary)' : 'var(--text-muted)'}
               style={{
-                fontSize: '13px',
-                fontWeight: 600,
+                fontSize: '16px',
+                fontWeight: 700,
                 fontFamily: 'var(--font-mono)',
                 userSelect: 'none',
                 pointerEvents: 'none',
@@ -270,13 +270,13 @@ export function ElevationStage({
             </text>
 
             <text
-              y={baselineY - drawY + 24}
+              y={baselineY - drawY + 26}
               textAnchor="middle"
               dominantBaseline="central"
               fill={isCurrent ? 'var(--accent)' : 'var(--text-muted)'}
               style={{
-                fontSize: '11px',
-                fontWeight: isCurrent ? 600 : 500,
+                fontSize: '13px',
+                fontWeight: isCurrent ? 700 : 600,
                 fontFamily: 'var(--font-mono)',
                 userSelect: 'none',
                 pointerEvents: 'none',
@@ -286,7 +286,7 @@ export function ElevationStage({
             </text>
 
             {statusBadge && (
-              <g transform="translate(0, -45)" style={{ pointerEvents: 'none' }}>
+              <g transform="translate(0, -52)" style={{ pointerEvents: 'none' }}>
                 <rect
                   x={-54}
                   y={-10}
@@ -317,6 +317,6 @@ export function ElevationStage({
           </g>
         )
       })}
-    </svg>
+    </ZoomableSvg>
   )
 }
