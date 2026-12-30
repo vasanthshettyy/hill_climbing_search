@@ -775,73 +775,60 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
     }
 
     return (
-      <ol className="flex flex-col gap-1.5">
+      <ol className="flex flex-col gap-2">
         {solverResult.steps.map((step) => {
           const isActive = step.stepIndex === stepIndex
           const meta = statusMeta(step.status)
           return (
-            <li key={step.stepIndex}>
+            <li key={step.stepIndex} className="min-w-0">
               <button
                 type="button"
                 onClick={() => {
                   setIsPlaying(false)
                   setStepIndex(step.stepIndex)
                 }}
-                className={`w-full cursor-pointer rounded-md border p-2.5 text-left ${
+                style={{ whiteSpace: 'normal' }}
+                className={`w-full min-w-0 cursor-pointer rounded-md border p-2.5 text-left whitespace-normal ${
                   isActive
                     ? 'border-accent bg-accent-soft'
                     : 'border-hairline bg-canvas hover:bg-subtle'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[11px] font-semibold text-primary">
-                    #{step.stepIndex + 1}
-                  </span>
-                  <span className={`font-mono text-[10px] font-semibold tracking-[0.05em] ${meta.colorClass}`}>
-                    {meta.label}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-[11px] font-semibold text-primary">
+                      #{step.stepIndex + 1}
+                    </span>
+                    <span className={`font-mono text-[10px] font-semibold tracking-[0.05em] ${meta.colorClass}`}>
+                      {meta.label}
+                    </span>
+                  </div>
+                  {step.reasoning.delta !== null && (
+                    <span
+                      className={`font-mono text-[11px] font-semibold ${
+                        step.reasoning.delta > 0
+                          ? 'text-positive'
+                          : step.reasoning.delta < 0
+                            ? 'text-danger'
+                            : 'text-accent'
+                      }`}
+                    >
+                      Δ {step.reasoning.delta > 0 ? `+${step.reasoning.delta}` : step.reasoning.delta}
+                    </span>
+                  )}
                 </div>
-                <p className="mt-1 font-mono text-[11px] leading-relaxed text-muted">
-                  {step.explanation}
+                <p className="mt-1.5 font-mono text-[11px] leading-relaxed text-primary">
+                  {step.reasoning.comparison}
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-muted">
+                  <strong className="text-primary">Why: </strong>
+                  {step.reasoning.why}
                 </p>
               </button>
             </li>
           )
         })}
       </ol>
-    )
-  }
-
-  const renderStepInspector = () => {
-    if (!activeStep) return null
-    return (
-      <div className="mb-3 shrink-0 rounded-md border border-accent bg-surface p-3 shadow-soft">
-        <div className="flex items-center justify-between gap-2">
-          <span className="rounded border border-accent bg-accent-soft px-2 py-0.5 font-mono text-[10px] font-semibold tracking-[0.04em] text-accent">
-            {activeStep.reasoning.rule}
-          </span>
-          {activeStep.reasoning.delta !== null && (
-            <span
-              className={`font-mono text-[11px] font-semibold ${
-                activeStep.reasoning.delta > 0
-                  ? 'text-positive'
-                  : activeStep.reasoning.delta < 0
-                    ? 'text-danger'
-                    : 'text-accent'
-              }`}
-            >
-              Δ {activeStep.reasoning.delta > 0 ? `+${activeStep.reasoning.delta}` : activeStep.reasoning.delta}
-            </span>
-          )}
-        </div>
-        <p className="mt-2 font-mono text-[11px] leading-relaxed text-primary">
-          {activeStep.reasoning.comparison}
-        </p>
-        <p className="mt-1.5 text-xs leading-relaxed text-muted">
-          <strong className="text-primary">Why: </strong>
-          {activeStep.reasoning.why}
-        </p>
-      </div>
     )
   }
 
@@ -1055,8 +1042,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
                 </span>
               )}
             </div>
-            {renderStepInspector()}
-            <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">{renderStepTrace()}</div>
+            <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto pr-0.5">{renderStepTrace()}</div>
           </section>
         </div>
 
@@ -1091,12 +1077,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
               <div className="border-t border-hairline pt-3">{renderPlaybackControls()}</div>
             </div>
           )}
-          {mobileTab === 'steps' && (
-            <div className="flex flex-col">
-              {renderStepInspector()}
-              {renderStepTrace()}
-            </div>
-          )}
+          {mobileTab === 'steps' && renderStepTrace()}
         </div>
       </aside>
     </main>
