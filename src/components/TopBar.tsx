@@ -19,14 +19,14 @@ export function TopBar({ activeView, onSelectView, theme, onToggleTheme }: TopBa
   const activeIndex = Math.max(0, TABS.findIndex((tab) => tab.id === activeView))
 
   return (
-    <header className="grid min-h-[56px] shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b border-hairline bg-surface px-2.5 sm:px-4 lg:h-16 lg:px-5">
+    <header className="grid h-12 shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b border-hairline bg-surface px-3 sm:px-4 lg:h-13">
       <a
         href="#sandbox"
         onClick={(event) => {
           event.preventDefault()
           onSelectView('sandbox')
         }}
-        className="flex min-h-[44px] min-w-0 items-center gap-2 justify-self-start rounded-sm px-1 text-primary hover:opacity-85"
+        className="flex min-w-0 items-center gap-2 justify-self-start rounded-sm px-1 py-1 text-primary hover:opacity-85"
       >
         <svg
           width="20"
@@ -76,7 +76,7 @@ export function TopBar({ activeView, onSelectView, theme, onToggleTheme }: TopBa
               role="tab"
               aria-selected={isActive}
               onClick={() => onSelectView(tab.id)}
-              className={`relative z-10 flex min-h-[44px] min-w-[68px] cursor-pointer items-center justify-center rounded-[6px] px-2.5 text-[13px] font-medium whitespace-nowrap sm:min-w-[84px] sm:px-4 sm:text-[14px] ${
+              className={`relative z-10 flex h-8 min-w-[64px] cursor-pointer items-center justify-center rounded-[6px] px-2.5 text-xs font-medium whitespace-nowrap sm:min-w-[76px] sm:px-3.5 sm:text-[13px] ${
                 isActive ? 'text-accent' : 'text-muted hover:text-primary'
               }`}
             >
@@ -91,7 +91,7 @@ export function TopBar({ activeView, onSelectView, theme, onToggleTheme }: TopBa
         onClick={onToggleTheme}
         aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
         title={theme === 'dark' ? 'Light theme' : 'Dark theme'}
-        className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center justify-self-end rounded-md border border-hairline bg-canvas text-muted hover:bg-subtle hover:text-primary"
+        className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center justify-self-end rounded-md border border-hairline bg-canvas text-muted hover:bg-subtle hover:text-primary"
       >
         {theme === 'dark' ? (
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">

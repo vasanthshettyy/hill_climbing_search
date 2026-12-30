@@ -149,7 +149,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
         type="button"
         aria-label="Zoom out"
         onClick={() => applyZoomStep(0.85)}
-        className="flex h-11 w-11 cursor-pointer items-center justify-center rounded bg-canvas font-mono text-sm font-semibold text-primary hover:bg-subtle"
+        className="flex h-7 w-7 cursor-pointer items-center justify-center rounded bg-canvas font-mono text-sm font-semibold text-primary hover:bg-subtle"
       >
         −
       </button>
@@ -157,7 +157,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
         type="button"
         aria-label="Reset zoom"
         onClick={handleResetView}
-        className="min-h-[44px] min-w-[44px] cursor-pointer rounded bg-canvas px-2 font-mono text-xs font-medium text-muted hover:bg-subtle hover:text-primary"
+        className="h-7 cursor-pointer rounded bg-canvas px-1.5 font-mono text-[11px] font-medium text-muted hover:bg-subtle hover:text-primary"
       >
         {Math.round(zoom * 100)}%
       </button>
@@ -165,7 +165,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
         type="button"
         aria-label="Zoom in"
         onClick={() => applyZoomStep(1.18)}
-        className="flex h-11 w-11 cursor-pointer items-center justify-center rounded bg-canvas font-mono text-sm font-semibold text-primary hover:bg-subtle"
+        className="flex h-7 w-7 cursor-pointer items-center justify-center rounded bg-canvas font-mono text-sm font-semibold text-primary hover:bg-subtle"
       >
         +
       </button>
@@ -560,8 +560,8 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
               type="button"
               disabled={isPlayback}
               onClick={() => handleSelectMode(btn.id)}
-              className={`min-h-[44px] cursor-pointer rounded-[5px] font-medium disabled:cursor-not-allowed disabled:opacity-45 ${
-                compact ? 'px-3 text-[13px]' : 'px-3 text-[13px]'
+              className={`h-7 cursor-pointer rounded-[5px] font-medium disabled:cursor-not-allowed disabled:opacity-45 ${
+                compact ? 'px-2.5 text-xs' : 'px-2.5 text-xs'
               } ${
                 isActive
                   ? 'bg-accent-soft text-accent'
@@ -579,7 +579,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
         value={presetId}
         disabled={isPlayback}
         onChange={(event) => handleLoadPreset(event.target.value)}
-        className="min-h-[44px] cursor-pointer rounded-md border border-hairline bg-surface px-3 text-[13px] font-medium text-primary disabled:cursor-not-allowed disabled:opacity-45"
+        className="h-8 cursor-pointer rounded-md border border-hairline bg-surface px-2.5 text-xs font-medium text-primary disabled:cursor-not-allowed disabled:opacity-45"
       >
         {presetId === 'custom' && <option value="custom">Custom</option>}
         {GRAPH_PRESETS.map((preset) => (
@@ -594,7 +594,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
         type="button"
         disabled={nodes.length === 0 || !startNodeId}
         onClick={handleShareLink}
-        className={`min-h-[44px] cursor-pointer rounded-md border px-3 text-[13px] font-medium disabled:cursor-not-allowed disabled:opacity-45 ${
+        className={`h-8 cursor-pointer rounded-md border px-2.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-45 ${
           shareCopied
             ? 'border-positive bg-surface text-positive'
             : 'border-hairline bg-surface text-primary hover:bg-subtle'
@@ -612,7 +612,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
           type="button"
           disabled={isPlayback}
           onClick={() => setVariant('steepest')}
-          className={`min-h-[44px] cursor-pointer rounded-[5px] px-2 py-1.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
+          className={`h-8 cursor-pointer rounded-[5px] px-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
             variant === 'steepest'
               ? 'border border-hairline bg-surface text-accent'
               : 'border border-transparent text-muted hover:text-primary'
@@ -624,7 +624,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
           type="button"
           disabled={isPlayback}
           onClick={() => setVariant('simple')}
-          className={`min-h-[44px] cursor-pointer rounded-[5px] px-2 py-1.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
+          className={`h-8 cursor-pointer rounded-[5px] px-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
             variant === 'simple'
               ? 'border border-hairline bg-surface text-accent'
               : 'border border-transparent text-muted hover:text-primary'
@@ -639,7 +639,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
           type="button"
           disabled={isPlayback}
           onClick={() => setObjective('maximize')}
-          className={`min-h-[44px] cursor-pointer rounded-[5px] px-2 py-1.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
+          className={`h-8 cursor-pointer rounded-[5px] px-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
             objective === 'maximize'
               ? 'border border-hairline bg-surface text-primary'
               : 'border border-transparent text-muted hover:text-primary'
@@ -651,7 +651,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
           type="button"
           disabled={isPlayback}
           onClick={() => setObjective('minimize')}
-          className={`min-h-[44px] cursor-pointer rounded-[5px] px-2 py-1.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
+          className={`h-8 cursor-pointer rounded-[5px] px-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
             objective === 'minimize'
               ? 'border border-hairline bg-surface text-primary'
               : 'border border-transparent text-muted hover:text-primary'
@@ -661,14 +661,14 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
         </button>
       </div>
 
-      <label className="flex min-h-[44px] cursor-pointer items-center justify-between rounded-md border border-hairline bg-canvas px-3 py-2 text-xs">
+      <label className="flex h-8 cursor-pointer items-center justify-between rounded-md border border-hairline bg-canvas px-2.5 text-xs">
         <span className="text-primary">Sideways Moves (max {MAX_SIDEWAYS_STEPS})</span>
         <input
           type="checkbox"
           checked={allowSideways}
           disabled={isPlayback}
           onChange={(event) => setAllowSideways(event.target.checked)}
-          className="h-4 w-4 accent-[var(--accent)] disabled:cursor-not-allowed"
+          className="h-3.5 w-3.5 accent-[var(--accent)] disabled:cursor-not-allowed"
         />
       </label>
 
@@ -676,7 +676,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
         <button
           type="button"
           onClick={handleEditGraph}
-          className="min-h-[44px] w-full cursor-pointer rounded-md border border-hairline bg-subtle px-3 py-2 text-xs font-semibold text-primary hover:bg-canvas"
+          className="h-8 w-full cursor-pointer rounded-md border border-hairline bg-subtle px-3 text-xs font-semibold text-primary hover:bg-canvas"
         >
           Edit Graph
         </button>
@@ -685,7 +685,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
           type="button"
           disabled={nodes.length === 0 || !startNodeId}
           onClick={handleRunSearch}
-          className="min-h-[44px] w-full cursor-pointer rounded-md bg-accent px-3 py-2 text-xs font-semibold text-on-accent hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
+          className="h-8 w-full cursor-pointer rounded-md bg-accent px-3 text-xs font-semibold text-on-accent hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-45"
         >
           Run Search
         </button>
@@ -694,14 +694,14 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
   )
 
   const renderPlaybackControls = () => (
-    <div className="flex flex-col gap-2.5">
+    <div className="flex flex-col gap-2">
       <div className="grid grid-cols-4 gap-1.5">
         <button
           type="button"
           disabled={!isPlayback || stepIndex === 0}
           onClick={handleStepBack}
           aria-label="Step back"
-          className="min-h-[44px] cursor-pointer rounded-md border border-hairline bg-canvas px-2 py-2 font-mono text-xs text-primary hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-40"
+          className="h-8 cursor-pointer rounded-md border border-hairline bg-canvas px-2 font-mono text-xs text-primary hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-40"
         >
           Prev
         </button>
@@ -709,7 +709,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
           type="button"
           disabled={!isPlayback}
           onClick={handleTogglePlay}
-          className="min-h-[44px] cursor-pointer rounded-md bg-accent px-2 py-2 text-xs font-semibold text-on-accent hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+          className="h-8 cursor-pointer rounded-md bg-accent px-2 text-xs font-semibold text-on-accent hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {isPlaying ? 'Pause' : 'Play'}
         </button>
@@ -718,7 +718,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
           disabled={!isPlayback || (solverResult !== null && stepIndex >= solverResult.steps.length - 1)}
           onClick={handleStepForward}
           aria-label="Step forward"
-          className="min-h-[44px] cursor-pointer rounded-md border border-hairline bg-canvas px-2 py-2 font-mono text-xs text-primary hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-40"
+          className="h-8 cursor-pointer rounded-md border border-hairline bg-canvas px-2 font-mono text-xs text-primary hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-40"
         >
           Next
         </button>
@@ -726,7 +726,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
           type="button"
           disabled={!isPlayback}
           onClick={handleResetPlayback}
-          className="min-h-[44px] cursor-pointer rounded-md border border-hairline bg-canvas px-2 py-2 font-mono text-xs text-muted hover:bg-subtle hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
+          className="h-8 cursor-pointer rounded-md border border-hairline bg-canvas px-2 font-mono text-xs text-muted hover:bg-subtle hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
         >
           Reset
         </button>
@@ -745,7 +745,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
               type="button"
               disabled={!isPlayback}
               onClick={() => setSpeed(option)}
-              className={`min-h-[44px] min-w-[44px] cursor-pointer rounded-[4px] px-2 font-mono text-[11px] disabled:cursor-not-allowed disabled:opacity-45 ${
+              className={`h-6 cursor-pointer rounded-[4px] px-2 font-mono text-[11px] disabled:cursor-not-allowed disabled:opacity-45 ${
                 speed === option
                   ? 'bg-surface text-accent'
                   : 'text-muted hover:text-primary'
@@ -861,7 +861,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
                 <button
                   type="button"
                   onClick={handleEditGraph}
-                  className="min-h-[44px] cursor-pointer rounded-md border border-hairline bg-surface px-3 text-xs font-medium text-primary"
+                  className="h-7 cursor-pointer rounded-md border border-hairline bg-surface px-2.5 text-[11px] font-medium text-primary"
                 >
                   Edit Graph
                 </button>
@@ -906,7 +906,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
                       aria-label="Node label"
                       value={selectedNode.label}
                       onChange={(event) => handleUpdateNodeLabel(event.target.value)}
-                      className="min-h-[44px] w-20 rounded border border-hairline bg-canvas px-2 font-mono text-base font-semibold text-accent"
+                      className="h-7 w-14 rounded border border-hairline bg-canvas px-2 font-mono text-xs font-semibold text-accent"
                     />
                   </label>
                   <label className="flex items-center gap-1.5 text-[11px] font-medium text-muted">
@@ -916,7 +916,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
                       aria-label={`Value for node ${selectedNode.label}`}
                       value={selectedNode.value}
                       onChange={(event) => handleUpdateNodeValue(Number(event.target.value))}
-                      className="min-h-[44px] w-20 rounded border border-hairline bg-canvas px-2 text-center font-mono text-base font-semibold text-primary"
+                      className="h-7 w-14 rounded border border-hairline bg-canvas px-1.5 text-center font-mono text-xs font-semibold text-primary"
                     />
                   </label>
                 </div>
@@ -925,14 +925,14 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
                   type="button"
                   aria-label="Close node editor"
                   onClick={() => setSelectedNodeId(null)}
-                  className="min-h-[44px] cursor-pointer rounded px-3 text-xs font-medium text-muted hover:text-primary"
+                  className="cursor-pointer rounded px-2 py-1 text-xs font-medium text-muted hover:text-primary"
                 >
                   Done
                 </button>
               </div>
 
               {nodes.length > 1 && (
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1">
                   <span className="font-mono text-[11px] text-muted">Links:</span>
                   {nodes
                     .filter((other) => other.id !== selectedNode.id)
@@ -947,7 +947,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
                           key={other.id}
                           type="button"
                           onClick={() => handleToggleConnection(other.id)}
-                          className={`min-h-[44px] min-w-[44px] cursor-pointer rounded border px-2 font-mono text-xs font-medium ${
+                          className={`cursor-pointer rounded border px-2 py-0.5 font-mono text-xs font-medium ${
                             connected
                               ? 'border-accent bg-accent-soft text-accent'
                               : 'border-hairline bg-canvas text-muted hover:text-primary'
@@ -968,14 +968,14 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
                     setStartNodeId(selectedNode.id)
                     setPresetId('custom')
                   }}
-                  className="min-h-[44px] cursor-pointer rounded border border-hairline bg-canvas px-3 text-xs font-medium text-primary hover:bg-subtle disabled:cursor-default disabled:opacity-50"
+                  className="h-7 cursor-pointer rounded border border-hairline bg-canvas px-2.5 text-xs font-medium text-primary hover:bg-subtle disabled:cursor-default disabled:opacity-50"
                 >
                   {startNodeId === selectedNode.id ? 'Start Node' : 'Set as Start'}
                 </button>
                 <button
                   type="button"
                   onClick={handleDeleteSelectedNode}
-                  className="min-h-[44px] cursor-pointer rounded border border-hairline bg-canvas px-3 text-xs font-medium text-danger hover:bg-subtle"
+                  className="h-7 cursor-pointer rounded border border-hairline bg-canvas px-2.5 text-xs font-medium text-danger hover:bg-subtle"
                 >
                   Delete Node
                 </button>

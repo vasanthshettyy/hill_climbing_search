@@ -78,14 +78,6 @@ pre,
   font-variant-numeric: slashed-zero tabular-nums;
 }
 
-input[type="text"],
-input[type="number"],
-input[type="search"],
-select,
-textarea {
-  font-size: max(16px, 1rem);
-}
-
 button,
 [role="tab"],
 [role="button"] {
