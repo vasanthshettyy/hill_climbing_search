@@ -54,7 +54,7 @@ export default function App() {
   }
 
   return (
-    <div className="flex h-[100dvh] flex-col overflow-hidden bg-canvas text-primary">
+    <div className="flex h-[100svh] min-h-[100svh] flex-col overflow-hidden bg-canvas text-primary">
       <TopBar
         activeView={activeView}
         onSelectView={handleSelectView}

@@ -9,16 +9,24 @@ interface TopBarProps {
   onToggleTheme: () => void
 }
 
+const TABS: { id: AppView; label: string }[] = [
+  { id: 'learn', label: 'Learn' },
+  { id: 'sandbox', label: 'Sandbox' },
+  { id: 'guide', label: 'Guide' },
+]
+
 export function TopBar({ activeView, onSelectView, theme, onToggleTheme }: TopBarProps) {
+  const activeIndex = Math.max(0, TABS.findIndex((tab) => tab.id === activeView))
+
   return (
-    <header className="grid h-13 shrink-0 grid-cols-[1fr_auto_1fr] items-center border-b border-hairline bg-surface px-3 sm:px-4 lg:h-14 lg:px-5">
+    <header className="grid min-h-[56px] shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b border-hairline bg-surface px-2.5 sm:px-4 lg:h-16 lg:px-5">
       <a
         href="#sandbox"
         onClick={(event) => {
           event.preventDefault()
           onSelectView('sandbox')
         }}
-        className="justify-self-start flex items-center gap-2 rounded-sm text-primary hover:opacity-85"
+        className="flex min-h-[44px] min-w-0 items-center gap-2 justify-self-start rounded-sm px-1 text-primary hover:opacity-85"
       >
         <svg
           width="20"
@@ -44,7 +52,7 @@ export function TopBar({ activeView, onSelectView, theme, onToggleTheme }: TopBa
             strokeLinecap="round"
           />
         </svg>
-        <span className="text-[14px] font-semibold tracking-[-0.025em] text-primary sm:text-[15px]">
+        <span className="hidden truncate text-[15px] font-semibold tracking-[-0.025em] text-primary sm:inline">
           Contour
         </span>
       </a>
@@ -52,47 +60,30 @@ export function TopBar({ activeView, onSelectView, theme, onToggleTheme }: TopBa
       <nav
         aria-label="Primary view"
         role="tablist"
-        className="justify-self-center inline-flex items-center rounded-md border border-hairline bg-canvas p-0.5"
+        className="relative grid grid-cols-3 items-center justify-self-center rounded-lg border border-hairline bg-canvas p-0.5"
       >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeView === 'learn'}
-          onClick={() => onSelectView('learn')}
-          className={`cursor-pointer rounded-[5px] px-3 py-1.5 text-[13px] font-medium sm:px-4 sm:text-[14px] ${
-            activeView === 'learn'
-              ? 'border border-hairline bg-surface text-accent'
-              : 'border border-transparent text-muted hover:text-primary'
-          }`}
-        >
-          Learn
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeView === 'sandbox'}
-          onClick={() => onSelectView('sandbox')}
-          className={`cursor-pointer rounded-[5px] px-3 py-1.5 text-[13px] font-medium sm:px-4 sm:text-[14px] ${
-            activeView === 'sandbox'
-              ? 'border border-hairline bg-surface text-accent'
-              : 'border border-transparent text-muted hover:text-primary'
-          }`}
-        >
-          Sandbox
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeView === 'guide'}
-          onClick={() => onSelectView('guide')}
-          className={`cursor-pointer rounded-[5px] px-3 py-1.5 text-[13px] font-medium sm:px-4 sm:text-[14px] ${
-            activeView === 'guide'
-              ? 'border border-hairline bg-surface text-accent'
-              : 'border border-transparent text-muted hover:text-primary'
-          }`}
-        >
-          Guide
-        </button>
+        <span
+          aria-hidden="true"
+          style={{ transform: `translateX(${activeIndex * 100}%)` }}
+          className="pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc((100%-4px)/3)] rounded-[6px] border border-hairline bg-surface transition-transform duration-200 ease-out"
+        />
+        {TABS.map((tab) => {
+          const isActive = activeView === tab.id
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => onSelectView(tab.id)}
+              className={`relative z-10 flex min-h-[44px] min-w-[68px] cursor-pointer items-center justify-center rounded-[6px] px-2.5 text-[13px] font-medium whitespace-nowrap sm:min-w-[84px] sm:px-4 sm:text-[14px] ${
+                isActive ? 'text-accent' : 'text-muted hover:text-primary'
+              }`}
+            >
+              {tab.label}
+            </button>
+          )
+        })}
       </nav>
 
       <button
@@ -100,7 +91,7 @@ export function TopBar({ activeView, onSelectView, theme, onToggleTheme }: TopBa
         onClick={onToggleTheme}
         aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
         title={theme === 'dark' ? 'Light theme' : 'Dark theme'}
-        className="justify-self-end flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-hairline bg-canvas text-muted hover:bg-subtle hover:text-primary"
+        className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center justify-self-end rounded-md border border-hairline bg-canvas text-muted hover:bg-subtle hover:text-primary"
       >
         {theme === 'dark' ? (
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
