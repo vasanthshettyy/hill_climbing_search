@@ -1011,9 +1011,9 @@ export function SandboxView({
         aria-label="Graph workspace"
         className="topo-grid relative flex min-h-0 h-[var(--mobile-canvas-h)] shrink-0 flex-col border-b border-hairline lg:h-auto lg:flex-1 lg:border-b-0"
       >
-        <div className="pointer-events-none relative z-10 hidden items-center justify-between gap-2 border-b border-hairline bg-surface/60 px-3.5 py-2 lg:flex">
-          <div data-tour="sandbox-presets" className="pointer-events-auto">{renderPresetActions()}</div>
-          <p className="max-w-md truncate text-xs text-muted">{contextHint}</p>
+        <div className="pointer-events-none relative z-10 hidden items-start justify-between gap-3 border-b border-hairline bg-surface/60 px-3.5 py-2 lg:flex">
+          <div data-tour="sandbox-presets" className="pointer-events-auto shrink-0">{renderPresetActions()}</div>
+          <p className="min-w-0 text-right text-xs leading-relaxed break-words text-muted">{contextHint}</p>
         </div>
 
         <div data-tour="sandbox-canvas" className="relative min-h-0 flex-1 px-2 pb-2 lg:px-4 lg:pb-4">
@@ -1070,9 +1070,11 @@ export function SandboxView({
         <span aria-hidden="true" className="h-1 w-10 rounded-full bg-muted/60" />
       </div>
 
-      <div className="flex h-9 shrink-0 items-center gap-2 border-b border-hairline bg-surface px-3 lg:hidden">
-        <span className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
-        <p className="truncate font-mono text-xs text-primary">{tickerText}</p>
+      <div className="flex min-h-[36px] shrink-0 items-start gap-2 border-b border-hairline bg-surface px-3 py-2 lg:hidden">
+        <span className="mt-1.5 inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
+        <p className="min-w-0 flex-1 font-mono text-xs leading-relaxed break-words text-primary">
+          {tickerText}
+        </p>
       </div>
 
       <div

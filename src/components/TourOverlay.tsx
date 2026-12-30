@@ -60,7 +60,7 @@ export const TOUR_STEPS: TourStep[] = [
     badge: 'LEARN PAGE',
     title: 'Lesson Buttons Explained',
     body: 'Moves counts how many steps you took. Next Step → lets the algorithm pick one move for you. Reset starts over. Reveal Graph lifts the fog so you can check if you truly found the tallest peak.',
-    tip: 'In Lesson 2 you also get Random Restart to try a new slope. In Lesson 3 you get Allow Sideways to cross flat ridges.',
+    tip: 'In Lesson 2 you also get Random Restart to try a new slope. In Lesson 3 you can step straight across equal-value nodes to cross the flat ridge.',
   },
   {
     id: 'learn-stage',
@@ -443,3 +443,4 @@ export function TourOverlay({
     </div>
   )
 }
+

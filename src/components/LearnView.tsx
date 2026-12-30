@@ -92,8 +92,6 @@ export function LearnView() {
     visited: Set<string>
     edges: Set<string>
     moves: number
-    sidewaysUsed: number
-    allowSideways: boolean
     decision: string
   }>(() => {
     const adj = buildAdjacency(s3)
@@ -103,12 +101,10 @@ export function LearnView() {
       visited: new Set([s3.startNodeId]),
       edges: new Set(),
       moves: 0,
-      sidewaysUsed: 0,
-      allowSideways: false,
       decision: formatGraphDecision(
         startNode,
         adj.get(s3.startNodeId) ?? [],
-        'Start at A (5). Tap a higher neighbor.',
+        'Start at A (5). Tap a higher or equal neighbor.',
       ),
     }
   })
@@ -148,19 +144,17 @@ export function LearnView() {
     })
   }
 
-  const resetGraph = (allowSideways = false) => {
+  const resetGraph = () => {
     const startNode = s3ById.get(s3.startNodeId)!
     setGraphState({
       currentId: s3.startNodeId,
       visited: new Set([s3.startNodeId]),
       edges: new Set(),
       moves: 0,
-      sidewaysUsed: 0,
-      allowSideways,
       decision: formatGraphDecision(
         startNode,
         s3Adjacency.get(s3.startNodeId) ?? [],
-        'Start at A (5). Tap a higher neighbor.',
+        'Start at A (5). Tap a higher or equal neighbor.',
       ),
     })
   }
@@ -170,7 +164,7 @@ export function LearnView() {
     setWarning(null)
     if (id === 'foggy-peak') resetElevation(s1)
     else if (id === 'false-summit') resetElevation(s2)
-    else resetGraph(false)
+    else resetGraph()
   }
 
   const isElevationPeak = (scenario: ElevationScenario, index: number): boolean => {
@@ -312,11 +306,7 @@ export function LearnView() {
   const graphCurrentNode = s3ById.get(graphState.currentId)!
   const graphHasBetter = graphNeighbors.some((n) => n.value > graphCurrentNode.value)
   const graphHasEqual = graphNeighbors.some((n) => n.value === graphCurrentNode.value)
-  const isGraphStalled =
-    !isGraphSolved &&
-    !graphHasBetter &&
-    graphHasEqual &&
-    (!graphState.allowSideways || graphState.sidewaysUsed >= s3.maxSidewaysSteps)
+  const isGraphStalled = false
 
   const handleGraphMove = (targetId: string) => {
     if (isGraphSolved) return
@@ -335,44 +325,20 @@ export function LearnView() {
       return
     }
 
-    if (target.value === current.value) {
-      if (!graphState.allowSideways) {
-        const msg = `Blocked: ${target.label} (${target.value}) ties ${current.value}. Enable Allow Sideways to cross.`
-        setWarning(msg)
-        setGraphState((prev) => ({
-          ...prev,
-          decision: formatGraphDecision(current, graphNeighbors, msg),
-        }))
-        return
-      }
-      if (graphState.sidewaysUsed >= s3.maxSidewaysSteps) {
-        const msg = `Sideways limit reached (${s3.maxSidewaysSteps}/${s3.maxSidewaysSteps}).`
-        setWarning(msg)
-        setGraphState((prev) => ({
-          ...prev,
-          decision: formatGraphDecision(current, graphNeighbors, msg),
-        }))
-        return
-      }
-    }
-
     setWarning(null)
 
     const nextVisited = new Set(graphState.visited)
     nextVisited.add(targetId)
     const nextEdges = new Set(graphState.edges)
     nextEdges.add(edgeKey(current.id, targetId))
-    const nextSideways = target.value === current.value ? graphState.sidewaysUsed + 1 : 0
     const nextNeighbors = s3Adjacency.get(targetId) ?? []
 
     const action =
       targetId === s3.globalPeakNodeId
-        ? `Reached ${target.label} (${target.value})! Sideways escape worked.`
+        ? `Reached ${target.label} (${target.value})!`
         : target.value === current.value
-          ? `Sideways move to ${target.label} (${target.value}) [${nextSideways}/${s3.maxSidewaysSteps}].`
-          : target.value > current.value
-            ? `Climbed to ${target.label} (${target.value}).`
-            : `Stepped down to ${target.label} (${target.value}).`
+          ? `Moved sideways to ${target.label} (${target.value}).`
+          : `Climbed to ${target.label} (${target.value}).`
 
     setGraphState({
       ...graphState,
@@ -380,7 +346,6 @@ export function LearnView() {
       visited: nextVisited,
       edges: nextEdges,
       moves: graphState.moves + 1,
-      sidewaysUsed: nextSideways,
       decision: formatGraphDecision(target, nextNeighbors, action),
     })
 
@@ -400,14 +365,18 @@ export function LearnView() {
       return
     }
 
-    if (graphState.allowSideways && graphState.sidewaysUsed < s3.maxSidewaysSteps) {
-      const equalUnvisited = graphNeighbors.find(
-        (n) => n.value === graphCurrentNode.value && !graphState.visited.has(n.id),
-      )
-      if (equalUnvisited) {
-        handleGraphMove(equalUnvisited.id)
-        return
-      }
+    const equalUnvisited = graphNeighbors.find(
+      (n) => n.value === graphCurrentNode.value && !graphState.visited.has(n.id),
+    )
+    if (equalUnvisited) {
+      handleGraphMove(equalUnvisited.id)
+      return
+    }
+
+    const anyEqual = graphNeighbors.find((n) => n.value === graphCurrentNode.value)
+    if (anyEqual) {
+      handleGraphMove(anyEqual.id)
+      return
     }
 
     setGraphState((prev) => ({
@@ -415,23 +384,7 @@ export function LearnView() {
       decision: formatGraphDecision(
         graphCurrentNode,
         graphNeighbors,
-        graphHasEqual
-          ? 'Bot stopped on plateau. Enable Allow Sideways to continue.'
-          : 'Bot stopped at local optimum.',
-      ),
-    }))
-  }
-
-  const handleToggleSideways = (enabled: boolean) => {
-    setGraphState((prev) => ({
-      ...prev,
-      allowSideways: enabled,
-      decision: formatGraphDecision(
-        graphCurrentNode,
-        graphNeighbors,
-        enabled
-          ? `Sideways moves enabled (max ${s3.maxSidewaysSteps}). Tap an equal neighbor.`
-          : 'Strict uphill only. Equal moves blocked.',
+        'Bot stopped at local optimum.',
       ),
     }))
   }
@@ -488,18 +441,11 @@ export function LearnView() {
         text: s3.takeaway,
       }
     }
-    if (isGraphStalled) {
-      return {
-        label: 'PLATEAU STALL',
-        tone: 'text-accent',
-        text: s3.trapExplanation,
-      }
-    }
-    if (graphState.allowSideways && !graphHasBetter && graphHasEqual) {
+    if (!graphHasBetter && graphHasEqual) {
       return {
         label: 'CROSSING RIDGE',
         tone: 'text-accent',
-        text: `Sideways moves are ON (${graphState.sidewaysUsed}/${s3.maxSidewaysSteps} used). Tap the equal-value node (12) to keep walking across the ridge.`,
+        text: 'No neighbor is strictly higher, so move sideways across the equal-value node (12) to find a higher slope.',
       }
     }
     return {
@@ -516,14 +462,11 @@ export function LearnView() {
     elevState.reveal,
     graphHasBetter,
     graphHasEqual,
-    graphState.allowSideways,
     graphState.moves,
-    graphState.sidewaysUsed,
     isAtAnyElevPeak,
     isElevTrapped,
     isElevVerified,
     isGraphSolved,
-    isGraphStalled,
     s3,
     warning,
   ])
@@ -627,7 +570,7 @@ export function LearnView() {
               onClick={() => {
                 setWarning(null)
                 if (activeElevation) resetElevation(activeElevation)
-                else resetGraph(false)
+                else resetGraph()
               }}
               className="h-7 cursor-pointer rounded border border-hairline bg-canvas px-2.5 text-xs font-medium text-muted hover:bg-subtle hover:text-primary"
             >
@@ -664,20 +607,6 @@ export function LearnView() {
               >
                 Random Restart
               </button>
-            )}
-
-            {activeScenario.id === 'flat-ridge' && (
-              <label className="flex cursor-pointer items-center gap-2 rounded border border-hairline bg-canvas px-2.5 py-1 text-xs text-primary">
-                <span>
-                  Allow Sideways ({graphState.sidewaysUsed}/{s3.maxSidewaysSteps})
-                </span>
-                <input
-                  type="checkbox"
-                  checked={graphState.allowSideways}
-                  onChange={(event) => handleToggleSideways(event.target.checked)}
-                  className="h-3.5 w-3.5 accent-[var(--accent)]"
-                />
-              </label>
             )}
           </div>
         </div>
@@ -936,10 +865,10 @@ export function LearnView() {
         <div
           data-tour="learn-decision"
           aria-live="polite"
-          className="flex h-11 shrink-0 items-center gap-2.5 rounded-md border border-hairline bg-surface px-3.5"
+          className="flex min-h-[44px] shrink-0 items-start gap-2.5 rounded-md border border-hairline bg-surface px-3.5 py-2.5"
         >
           <span
-            className={`inline-block h-1.5 w-1.5 shrink-0 rounded-full ${
+            className={`mt-1.5 inline-block h-1.5 w-1.5 shrink-0 rounded-full ${
               warning
                 ? 'bg-danger'
                 : currentDone
@@ -949,7 +878,9 @@ export function LearnView() {
                     : 'bg-accent'
             }`}
           />
-          <p className="truncate font-mono text-xs text-primary">{currentDecision}</p>
+          <p className="min-w-0 flex-1 font-mono text-xs leading-relaxed break-words text-primary">
+            {currentDecision}
+          </p>
         </div>
       </div>
     </main>
