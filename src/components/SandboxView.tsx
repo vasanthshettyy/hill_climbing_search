@@ -117,6 +117,60 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
   const [isPlaying, setIsPlaying] = useState<boolean>(false)
   const [speed, setSpeed] = useState<SpeedOption>(1)
   const [mobileTab, setMobileTab] = useState<MobileDockTab>('build')
+  const [zoom, setZoom] = useState<number>(1)
+  const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
+
+  const handleViewChange = useCallback((nextZoom: number, nextPan: { x: number; y: number }) => {
+    setZoom(nextZoom)
+    setPan(nextPan)
+  }, [])
+
+  const applyZoomStep = (factor: number) => {
+    const nextZoom = Math.min(2.5, Math.max(0.75, Number((zoom * factor).toFixed(2))))
+    const oldW = 1000 / zoom
+    const oldH = 600 / zoom
+    const newW = 1000 / nextZoom
+    const newH = 600 / nextZoom
+    setPan({
+      x: pan.x + (oldW - newW) / 2,
+      y: pan.y + (oldH - newH) / 2,
+    })
+    setZoom(nextZoom)
+  }
+
+  const handleResetView = () => {
+    setZoom(1)
+    setPan({ x: 0, y: 0 })
+  }
+
+  const renderZoomControls = () => (
+    <div className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-hairline bg-surface p-0.5">
+      <button
+        type="button"
+        aria-label="Zoom out"
+        onClick={() => applyZoomStep(0.85)}
+        className="flex h-7 w-7 cursor-pointer items-center justify-center rounded bg-canvas font-mono text-sm font-semibold text-primary hover:bg-subtle"
+      >
+        −
+      </button>
+      <button
+        type="button"
+        aria-label="Reset zoom"
+        onClick={handleResetView}
+        className="h-7 cursor-pointer rounded bg-canvas px-1.5 font-mono text-[11px] font-medium text-muted hover:bg-subtle hover:text-primary"
+      >
+        {Math.round(zoom * 100)}%
+      </button>
+      <button
+        type="button"
+        aria-label="Zoom in"
+        onClick={() => applyZoomStep(1.18)}
+        className="flex h-7 w-7 cursor-pointer items-center justify-center rounded bg-canvas font-mono text-sm font-semibold text-primary hover:bg-subtle"
+      >
+        +
+      </button>
+    </div>
+  )
 
   const isPlayback = solverResult !== null
   const activeStep = solverResult ? solverResult.steps[stepIndex] ?? null : null
@@ -760,21 +814,27 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
         aria-label="Graph workspace"
         className="topo-grid relative flex min-h-0 h-[58%] shrink-0 flex-col border-b border-hairline lg:h-auto lg:flex-1 lg:border-r lg:border-b-0"
       >
-        <div className="pointer-events-none relative z-10 flex flex-col items-start gap-1.5 p-3 lg:p-4">
-          <div className="pointer-events-auto hidden lg:block">{renderModeToolbar()}</div>
-          <div className="pointer-events-auto flex items-center gap-2 lg:hidden">
-            <span className="rounded-md border border-hairline bg-surface/95 px-2.5 py-1 font-mono text-[11px] text-accent">
-              {isPlayback ? 'PLAYBACK' : mode.toUpperCase()}
-            </span>
-            {isPlayback && (
-              <button
-                type="button"
-                onClick={handleEditGraph}
-                className="cursor-pointer rounded-md border border-hairline bg-surface/95 px-2.5 py-1 text-[11px] font-medium text-primary"
-              >
-                Edit Graph
-              </button>
-            )}
+        <div className="pointer-events-none relative z-10 flex flex-col gap-1.5 border-b border-hairline bg-surface/60 p-2.5 lg:p-3.5">
+          <div className="pointer-events-auto hidden w-full items-center justify-between gap-2 lg:flex">
+            {renderModeToolbar()}
+            {renderZoomControls()}
+          </div>
+          <div className="pointer-events-auto flex w-full items-center justify-between gap-2 lg:hidden">
+            <div className="flex items-center gap-2">
+              <span className="rounded-md border border-hairline bg-surface px-2.5 py-1 font-mono text-[11px] text-accent">
+                {isPlayback ? 'PLAYBACK' : mode.toUpperCase()}
+              </span>
+              {isPlayback && (
+                <button
+                  type="button"
+                  onClick={handleEditGraph}
+                  className="cursor-pointer rounded-md border border-hairline bg-surface px-2.5 py-1 text-[11px] font-medium text-primary"
+                >
+                  Edit Graph
+                </button>
+              )}
+            </div>
+            {renderZoomControls()}
           </div>
           <p className="max-w-xl truncate text-xs text-muted">{contextHint}</p>
         </div>
@@ -793,6 +853,9 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
             traversedNodeIds={traversedNodeIds}
             finalStatus={solverResult?.finalStatus ?? null}
             isFinalStep={isFinalStep}
+            zoom={zoom}
+            pan={pan}
+            onViewChange={handleViewChange}
             onMoveNode={handleMoveNode}
             onNodeClick={handleNodeClick}
             onEdgeClick={handleEdgeClick}
@@ -800,39 +863,29 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
           />
 
           {selectedNode && !isPlayback && mode === 'move' && (
-            <div className="absolute bottom-3 left-3 z-20 flex w-[calc(100%-6rem)] max-w-sm flex-col gap-2.5 rounded-lg border border-hairline bg-surface p-3 sm:left-4">
+            <div className="absolute bottom-3 left-3 z-20 flex w-[calc(100%-1.5rem)] max-w-sm flex-col gap-2.5 rounded-lg border border-hairline bg-surface p-3 sm:left-4">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    aria-label="Node label"
-                    value={selectedNode.label}
-                    onChange={(event) => handleUpdateNodeLabel(event.target.value)}
-                    className="h-8 w-16 rounded border border-hairline bg-canvas px-2 font-mono text-sm font-semibold text-accent"
-                  />
-                  <button
-                    type="button"
-                    aria-label="Decrease value"
-                    onClick={() => handleUpdateNodeValue(selectedNode.value - 1)}
-                    className="h-8 w-9 cursor-pointer rounded border border-hairline bg-canvas font-mono text-xs font-semibold text-primary hover:bg-subtle"
-                  >
-                    −1
-                  </button>
-                  <input
-                    type="number"
-                    aria-label={`Value for node ${selectedNode.label}`}
-                    value={selectedNode.value}
-                    onChange={(event) => handleUpdateNodeValue(Number(event.target.value))}
-                    className="h-8 w-16 rounded border border-hairline bg-canvas px-2 text-center font-mono text-sm font-semibold text-primary"
-                  />
-                  <button
-                    type="button"
-                    aria-label="Increase value"
-                    onClick={() => handleUpdateNodeValue(selectedNode.value + 1)}
-                    className="h-8 w-9 cursor-pointer rounded border border-hairline bg-canvas font-mono text-xs font-semibold text-primary hover:bg-subtle"
-                  >
-                    +1
-                  </button>
+                  <label className="flex items-center gap-1.5 text-[11px] font-medium text-muted">
+                    <span>Name</span>
+                    <input
+                      type="text"
+                      aria-label="Node label"
+                      value={selectedNode.label}
+                      onChange={(event) => handleUpdateNodeLabel(event.target.value)}
+                      className="h-8 w-16 rounded border border-hairline bg-canvas px-2 font-mono text-sm font-semibold text-accent"
+                    />
+                  </label>
+                  <label className="flex items-center gap-1.5 text-[11px] font-medium text-muted">
+                    <span>Value</span>
+                    <input
+                      type="number"
+                      aria-label={`Value for node ${selectedNode.label}`}
+                      value={selectedNode.value}
+                      onChange={(event) => handleUpdateNodeValue(Number(event.target.value))}
+                      className="h-8 w-16 rounded border border-hairline bg-canvas px-2 text-center font-mono text-sm font-semibold text-primary"
+                    />
+                  </label>
                 </div>
 
                 <button

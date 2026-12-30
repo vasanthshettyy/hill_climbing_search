@@ -1,4 +1,4 @@
-import { memo, useRef, useState } from 'react'
+import { memo, useRef } from 'react'
 import type { GraphEdge, GraphNode, NeighborEvaluation, SolverStep, StepStatus } from '../types/graph'
 
 export type EditorMode = 'move' | 'add' | 'connect' | 'start' | 'delete'
@@ -16,6 +16,9 @@ interface GraphCanvasProps {
   traversedNodeIds: Set<string>
   finalStatus: StepStatus | null
   isFinalStep: boolean
+  zoom: number
+  pan: { x: number; y: number }
+  onViewChange: (zoom: number, pan: { x: number; y: number }) => void
   onMoveNode: (nodeId: string, x: number, y: number) => void
   onNodeClick: (nodeId: string) => void
   onEdgeClick: (edgeId: string) => void
@@ -361,14 +364,23 @@ export function GraphCanvas({
   traversedNodeIds,
   finalStatus,
   isFinalStep,
+  zoom,
+  pan,
+  onViewChange,
   onMoveNode,
   onNodeClick,
   onEdgeClick,
   onCanvasAdd,
 }: GraphCanvasProps) {
   const svgRef = useRef<SVGSVGElement | null>(null)
-  const [zoom, setZoom] = useState(1)
-  const [pan, setPan] = useState({ x: 0, y: 0 })
+  const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map())
+  const pinchRef = useRef<{
+    initialDist: number
+    initialZoom: number
+    initialPan: { x: number; y: number }
+    midClientX: number
+    midClientY: number
+  } | null>(null)
   const dragRef = useRef<{
     pointerId: number
     kind: 'node' | 'pan'
@@ -399,11 +411,34 @@ export function GraphCanvas({
         ? 'cursor-pointer'
         : 'cursor-pointer'
 
+  const beginPinchIfReady = (svg: SVGSVGElement) => {
+    if (pointersRef.current.size !== 2) return
+    const pts = Array.from(pointersRef.current.values())
+    const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y)
+    if (dist < 4) return
+    dragRef.current = null
+    svg.setPointerCapture(pointersRef.current.keys().next().value!)
+    pinchRef.current = {
+      initialDist: dist,
+      initialZoom: zoom,
+      initialPan: { ...pan },
+      midClientX: (pts[0].x + pts[1].x) / 2,
+      midClientY: (pts[0].y + pts[1].y) / 2,
+    }
+  }
+
   const handleNodePointerDown = (
     event: React.PointerEvent<SVGGElement>,
     node: GraphNode,
   ) => {
     event.stopPropagation()
+    pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    const svg = svgRef.current
+    if (svg && pointersRef.current.size === 2) {
+      beginPinchIfReady(svg)
+      return
+    }
+
     if (isPlayback) return
 
     if (mode !== 'move') {
@@ -411,7 +446,6 @@ export function GraphCanvas({
       return
     }
 
-    const svg = svgRef.current
     if (!svg) return
     const pt = clientToSvgPoint(svg, event.clientX, event.clientY)
     svg.setPointerCapture(event.pointerId)
@@ -428,9 +462,40 @@ export function GraphCanvas({
   }
 
   const handleSvgPointerMove = (event: React.PointerEvent<SVGSVGElement>) => {
-    const drag = dragRef.current
+    if (pointersRef.current.has(event.pointerId)) {
+      pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    }
+
     const svg = svgRef.current
-    if (!drag || !svg || drag.pointerId !== event.pointerId) return
+    if (!svg) return
+
+    if (pinchRef.current && pointersRef.current.size >= 2) {
+      const pts = Array.from(pointersRef.current.values())
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y)
+      if (dist < 4) return
+      const pinch = pinchRef.current
+      const nextZoom = clamp(Number((pinch.initialZoom * (dist / pinch.initialDist)).toFixed(2)), 0.75, 2.5)
+      const rect = svg.getBoundingClientRect()
+      const rx = (pinch.midClientX - rect.left) / Math.max(rect.width, 1)
+      const ry = (pinch.midClientY - rect.top) / Math.max(rect.height, 1)
+      const initW = 1000 / pinch.initialZoom
+      const initH = 600 / pinch.initialZoom
+      const nextW = 1000 / nextZoom
+      const nextH = 600 / nextZoom
+      const midX = (pts[0].x + pts[1].x) / 2
+      const midY = (pts[0].y + pts[1].y) / 2
+      const panShiftX = ((midX - pinch.midClientX) / Math.max(rect.width, 1)) * nextW
+      const panShiftY = ((midY - pinch.midClientY) / Math.max(rect.height, 1)) * nextH
+      const nextPan = {
+        x: clamp(pinch.initialPan.x + rx * (initW - nextW) - panShiftX, -200, 1000 - nextW + 200),
+        y: clamp(pinch.initialPan.y + ry * (initH - nextH) - panShiftY, -120, 600 - nextH + 120),
+      }
+      onViewChange(nextZoom, nextPan)
+      return
+    }
+
+    const drag = dragRef.current
+    if (!drag || drag.pointerId !== event.pointerId) return
 
     if (drag.kind === 'pan') {
       const rect = svg.getBoundingClientRect()
@@ -438,7 +503,7 @@ export function GraphCanvas({
       const vh = 600 / zoom
       const dx = ((event.clientX - drag.startX) / Math.max(rect.width, 1)) * vw
       const dy = ((event.clientY - drag.startY) / Math.max(rect.height, 1)) * vh
-      setPan({
+      onViewChange(zoom, {
         x: clamp(drag.offsetX - dx, -200, 1000 - vw + 200),
         y: clamp(drag.offsetY - dy, -120, 600 - vh + 120),
       })
@@ -460,6 +525,11 @@ export function GraphCanvas({
   }
 
   const handleSvgPointerUp = (event: React.PointerEvent<SVGSVGElement>) => {
+    pointersRef.current.delete(event.pointerId)
+    if (pointersRef.current.size < 2) {
+      pinchRef.current = null
+    }
+
     const drag = dragRef.current
     const svg = svgRef.current
     if (!drag || drag.pointerId !== event.pointerId) return
@@ -475,11 +545,17 @@ export function GraphCanvas({
   }
 
   const handleSvgPointerDown = (event: React.PointerEvent<SVGSVGElement>) => {
-    const target = event.target as Element
-    if (target.getAttribute('data-canvas-bg') !== 'true') return
-
+    pointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
     const svg = svgRef.current
     if (!svg) return
+
+    if (pointersRef.current.size === 2) {
+      beginPinchIfReady(svg)
+      return
+    }
+
+    const target = event.target as Element
+    if (target.getAttribute('data-canvas-bg') !== 'true') return
 
     if (!isPlayback && mode === 'add') {
       const pt = clientToSvgPoint(svg, event.clientX, event.clientY)
@@ -505,40 +581,33 @@ export function GraphCanvas({
     const oldH = 600 / zoom
     const newW = 1000 / clamped
     const newH = 600 / clamped
-    setPan({
+    onViewChange(clamped, {
       x: pan.x + (oldW - newW) / 2,
       y: pan.y + (oldH - newH) / 2,
     })
-    setZoom(clamped)
-  }
-
-  const handleResetView = () => {
-    setZoom(1)
-    setPan({ x: 0, y: 0 })
   }
 
   const vw = 1000 / zoom
   const vh = 600 / zoom
 
   return (
-    <div className="relative h-full w-full">
-      <svg
-        ref={svgRef}
-        viewBox={`${pan.x} ${pan.y} ${vw} ${vh}`}
-        preserveAspectRatio="xMidYMid meet"
-        onPointerDown={handleSvgPointerDown}
-        onPointerMove={handleSvgPointerMove}
-        onPointerUp={handleSvgPointerUp}
-        onPointerCancel={handleSvgPointerUp}
-        onWheel={(event) => {
-          event.preventDefault()
-          applyZoom(zoom * (event.deltaY < 0 ? 1.12 : 0.9))
-        }}
-        className={`h-full w-full touch-none select-none ${
-          !isPlayback && mode === 'add' ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'
-        }`}
-      >
-        <rect x={-500} y={-500} width={2000} height={1600} fill="transparent" data-canvas-bg="true" />
+    <svg
+      ref={svgRef}
+      viewBox={`${pan.x} ${pan.y} ${vw} ${vh}`}
+      preserveAspectRatio="xMidYMid meet"
+      onPointerDown={handleSvgPointerDown}
+      onPointerMove={handleSvgPointerMove}
+      onPointerUp={handleSvgPointerUp}
+      onPointerCancel={handleSvgPointerUp}
+      onWheel={(event) => {
+        event.preventDefault()
+        applyZoom(zoom * (event.deltaY < 0 ? 1.12 : 0.9))
+      }}
+      className={`h-full w-full touch-none select-none ${
+        !isPlayback && mode === 'add' ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'
+      }`}
+    >
+      <rect x={-500} y={-500} width={2000} height={1600} fill="transparent" data-canvas-bg="true" />
 
       <g>
         {edges.map((edge) => {
@@ -593,34 +662,6 @@ export function GraphCanvas({
           )
         })}
       </g>
-      </svg>
-
-      <div className="pointer-events-auto absolute right-2 bottom-2 z-10 flex items-center gap-1 rounded-md border border-hairline bg-surface/95 p-1">
-        <button
-          type="button"
-          aria-label="Zoom out"
-          onClick={() => applyZoom(zoom * 0.85)}
-          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded bg-canvas font-mono text-sm font-semibold text-primary hover:bg-subtle"
-        >
-          −
-        </button>
-        <button
-          type="button"
-          aria-label="Reset zoom"
-          onClick={handleResetView}
-          className="h-8 cursor-pointer rounded bg-canvas px-2 font-mono text-xs font-medium text-muted hover:bg-subtle hover:text-primary"
-        >
-          {Math.round(zoom * 100)}%
-        </button>
-        <button
-          type="button"
-          aria-label="Zoom in"
-          onClick={() => applyZoom(zoom * 1.18)}
-          className="flex h-8 w-8 cursor-pointer items-center justify-center rounded bg-canvas font-mono text-sm font-semibold text-primary hover:bg-subtle"
-        >
-          +
-        </button>
-      </div>
-    </div>
+    </svg>
   )
 }
