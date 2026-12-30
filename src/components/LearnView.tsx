@@ -306,7 +306,7 @@ export function LearnView() {
   const graphCurrentNode = s3ById.get(graphState.currentId)!
   const graphHasBetter = graphNeighbors.some((n) => n.value > graphCurrentNode.value)
   const graphHasEqual = graphNeighbors.some((n) => n.value === graphCurrentNode.value)
-  const isGraphStalled = false
+  const isGraphStalled = !isGraphSolved && !graphHasBetter && graphHasEqual
 
   const handleGraphMove = (targetId: string) => {
     if (isGraphSolved) return
@@ -316,12 +316,23 @@ export function LearnView() {
     const current = graphCurrentNode
 
     if (target.value < current.value) {
-      const msg = `Blocked: ${target.label} (${target.value}) is lower than ${current.label} (${current.value}). Hill Climbing never backtracks or moves to lower-scoring nodes.`
+      const msg = `Blocked: ${target.label} (${target.value}) is lower than ${current.label} (${current.value}). Standard Hill Climbing never moves to lower-scoring nodes.`
       setWarning(msg)
       setGraphState((prev) => ({
         ...prev,
         decision: formatGraphDecision(current, graphNeighbors, msg),
       }))
+      return
+    }
+
+    if (target.value === current.value) {
+      const msg = `Stopped: ${target.label} (${target.value}) has the same value as ${current.label} (${current.value}). Standard Hill Climbing does not move to equal-value neighbors.`
+      setWarning(msg)
+      setGraphState((prev) => ({
+        ...prev,
+        decision: formatGraphDecision(current, graphNeighbors, msg),
+      }))
+      markCompleted('flat-ridge')
       return
     }
 
@@ -332,12 +343,16 @@ export function LearnView() {
     const nextEdges = new Set(graphState.edges)
     nextEdges.add(edgeKey(current.id, targetId))
     const nextNeighbors = s3Adjacency.get(targetId) ?? []
+    const stalledHere =
+      targetId !== s3.globalPeakNodeId &&
+      !nextNeighbors.some((n) => n.value > target.value) &&
+      nextNeighbors.some((n) => n.value === target.value)
 
     const action =
       targetId === s3.globalPeakNodeId
         ? `Reached ${target.label} (${target.value})!`
-        : target.value === current.value
-          ? `Moved sideways to ${target.label} (${target.value}).`
+        : stalledHere
+          ? `Stopped at ${target.label} (${target.value}). Best neighbor ties (${target.value}), so standard Hill Climbing stops here.`
           : `Climbed to ${target.label} (${target.value}).`
 
     setGraphState({
@@ -349,7 +364,7 @@ export function LearnView() {
       decision: formatGraphDecision(target, nextNeighbors, action),
     })
 
-    if (targetId === s3.globalPeakNodeId) {
+    if (targetId === s3.globalPeakNodeId || stalledHere) {
       markCompleted('flat-ridge')
     }
   }
@@ -365,28 +380,16 @@ export function LearnView() {
       return
     }
 
-    const equalUnvisited = graphNeighbors.find(
-      (n) => n.value === graphCurrentNode.value && !graphState.visited.has(n.id),
-    )
-    if (equalUnvisited) {
-      handleGraphMove(equalUnvisited.id)
-      return
-    }
-
-    const anyEqual = graphNeighbors.find((n) => n.value === graphCurrentNode.value)
-    if (anyEqual) {
-      handleGraphMove(anyEqual.id)
-      return
-    }
-
+    const msg = graphHasEqual
+      ? `Stopped on plateau at ${graphCurrentNode.label} (${graphCurrentNode.value}). Standard Hill Climbing does not move to equal-value neighbors.`
+      : 'Stopped at local optimum: no neighbor is strictly higher.'
     setGraphState((prev) => ({
       ...prev,
-      decision: formatGraphDecision(
-        graphCurrentNode,
-        graphNeighbors,
-        'Bot stopped at local optimum.',
-      ),
+      decision: formatGraphDecision(graphCurrentNode, graphNeighbors, msg),
     }))
+    if (graphHasEqual) {
+      markCompleted('flat-ridge')
+    }
   }
 
   const coachStep = useMemo(() => {
@@ -441,18 +444,18 @@ export function LearnView() {
         text: s3.takeaway,
       }
     }
-    if (!graphHasBetter && graphHasEqual) {
+    if (isGraphStalled) {
       return {
-        label: 'CROSSING RIDGE',
+        label: 'PLATEAU STOP',
         tone: 'text-accent',
-        text: 'No neighbor is strictly higher, so move sideways across the equal-value node (12) to find a higher slope.',
+        text: s3.trapExplanation,
       }
     }
     return {
       label: 'STEP 1 · CLIMB',
       tone: 'text-accent',
       text: graphState.moves === 0
-        ? 'You start at A (5). Tap B (12) or E (8) to move uphill using local comparisons.'
+        ? 'You start at A (5). Tap B (12) or E (8) to move strictly uphill.'
         : s3.howItDecides,
     }
   }, [
@@ -460,19 +463,18 @@ export function LearnView() {
     elevState.index,
     elevState.moves,
     elevState.reveal,
-    graphHasBetter,
-    graphHasEqual,
     graphState.moves,
     isAtAnyElevPeak,
     isElevTrapped,
     isElevVerified,
     isGraphSolved,
+    isGraphStalled,
     s3,
     warning,
   ])
 
   const currentMoves = activeElevation ? elevState.moves : graphState.moves
-  const currentDone = activeElevation ? isElevVerified : isGraphSolved
+  const currentDone = activeElevation ? isElevVerified : isGraphSolved || isGraphStalled
   const currentDecision = activeElevation ? elevState.decision : graphState.decision
 
   const handleAdvance = () => {
