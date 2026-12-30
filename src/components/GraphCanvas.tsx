@@ -19,6 +19,7 @@ interface GraphCanvasProps {
   zoom: number
   pan: { x: number; y: number }
   onViewChange: (zoom: number, pan: { x: number; y: number }) => void
+  onMoveStart?: () => void
   onMoveNode: (nodeId: string, x: number, y: number) => void
   onNodeClick: (nodeId: string) => void
   onEdgeClick: (edgeId: string) => void
@@ -425,6 +426,7 @@ export function GraphCanvas({
   zoom,
   pan,
   onViewChange,
+  onMoveStart,
   onMoveNode,
   onNodeClick,
   onEdgeClick,
@@ -587,6 +589,7 @@ export function GraphCanvas({
     const dist = Math.hypot(pt.x - drag.startX, pt.y - drag.startY)
     if (!drag.moved && dist > 4) {
       drag.moved = true
+      onMoveStart?.()
     }
     if (drag.moved && drag.nodeId) {
       onMoveNode(

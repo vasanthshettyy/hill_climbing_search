@@ -19,7 +19,14 @@ interface SandboxViewProps {
 type MobileDockTab = 'build' | 'run' | 'steps'
 type SpeedOption = 0.5 | 1 | 2
 
+interface GraphSnapshot {
+  nodes: GraphNode[]
+  edges: GraphEdge[]
+  startNodeId: string
+}
+
 const MAX_NODES = 25
+const MAX_HISTORY = 40
 const MAX_SIDEWAYS_STEPS = 3
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 
@@ -119,6 +126,96 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
   const [mobileTab, setMobileTab] = useState<MobileDockTab>('build')
   const [zoom, setZoom] = useState<number>(1)
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
+  const [past, setPast] = useState<GraphSnapshot[]>([])
+  const [future, setFuture] = useState<GraphSnapshot[]>([])
+  const [mobileCanvasPct, setMobileCanvasPct] = useState<number>(54)
+  const [desktopRailWidth, setDesktopRailWidth] = useState<number>(340)
+  const mainRef = useRef<HTMLElement | null>(null)
+  const resizeRef = useRef<{
+    axis: 'row' | 'col'
+    pointerId: number
+    startPos: number
+    startValue: number
+  } | null>(null)
+
+  const recordHistory = useCallback(() => {
+    const snapshot: GraphSnapshot = {
+      nodes: nodes.map((node) => ({ ...node })),
+      edges: edges.map((edge) => ({ ...edge })),
+      startNodeId,
+    }
+    setPast((current) => [...current.slice(-(MAX_HISTORY - 1)), snapshot])
+    setFuture([])
+  }, [edges, nodes, startNodeId])
+
+  const handleUndo = useCallback(() => {
+    if (solverResult !== null || past.length === 0) return
+    const previous = past[past.length - 1]
+    const currentSnapshot: GraphSnapshot = {
+      nodes: nodes.map((node) => ({ ...node })),
+      edges: edges.map((edge) => ({ ...edge })),
+      startNodeId,
+    }
+    setPast((current) => current.slice(0, -1))
+    setFuture((current) => [currentSnapshot, ...current].slice(0, MAX_HISTORY))
+    setNodes(previous.nodes)
+    setEdges(previous.edges)
+    setStartNodeId(previous.startNodeId)
+    setPresetId('custom')
+    setSelectedNodeId(null)
+    setConnectSourceId(null)
+  }, [edges, nodes, past, solverResult, startNodeId])
+
+  const handleRedo = useCallback(() => {
+    if (solverResult !== null || future.length === 0) return
+    const next = future[0]
+    const currentSnapshot: GraphSnapshot = {
+      nodes: nodes.map((node) => ({ ...node })),
+      edges: edges.map((edge) => ({ ...edge })),
+      startNodeId,
+    }
+    setFuture((current) => current.slice(1))
+    setPast((current) => [...current.slice(-(MAX_HISTORY - 1)), currentSnapshot])
+    setNodes(next.nodes)
+    setEdges(next.edges)
+    setStartNodeId(next.startNodeId)
+    setPresetId('custom')
+    setSelectedNodeId(null)
+    setConnectSourceId(null)
+  }, [edges, future, nodes, solverResult, startNodeId])
+
+  const startResize = (axis: 'row' | 'col', event: React.PointerEvent<HTMLDivElement>) => {
+    event.preventDefault()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    resizeRef.current = {
+      axis,
+      pointerId: event.pointerId,
+      startPos: axis === 'row' ? event.clientY : event.clientX,
+      startValue: axis === 'row' ? mobileCanvasPct : desktopRailWidth,
+    }
+  }
+
+  const moveResize = (event: React.PointerEvent<HTMLDivElement>) => {
+    const active = resizeRef.current
+    if (!active || active.pointerId !== event.pointerId) return
+    if (active.axis === 'row') {
+      const totalH = mainRef.current?.getBoundingClientRect().height ?? window.innerHeight
+      const deltaPct = ((event.clientY - active.startPos) / Math.max(totalH, 1)) * 100
+      setMobileCanvasPct(Math.min(74, Math.max(24, Number((active.startValue + deltaPct).toFixed(1)))))
+    } else {
+      const deltaX = active.startPos - event.clientX
+      setDesktopRailWidth(Math.min(540, Math.max(260, Math.round(active.startValue + deltaX))))
+    }
+  }
+
+  const endResize = (event: React.PointerEvent<HTMLDivElement>) => {
+    const active = resizeRef.current
+    if (!active || active.pointerId !== event.pointerId) return
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+    resizeRef.current = null
+  }
 
   const handleViewChange = useCallback((nextZoom: number, nextPan: { x: number; y: number }) => {
     setZoom(nextZoom)
@@ -214,7 +311,6 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (!solverResult) return
       const target = event.target as HTMLElement | null
       if (
         target &&
@@ -225,6 +321,23 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
       ) {
         return
       }
+
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+        if (isPlayback) return
+        event.preventDefault()
+        if (event.shiftKey) handleRedo()
+        else handleUndo()
+        return
+      }
+
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'y') {
+        if (isPlayback) return
+        event.preventDefault()
+        handleRedo()
+        return
+      }
+
+      if (!solverResult) return
 
       if (event.code === 'Space') {
         event.preventDefault()
@@ -247,7 +360,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [solverResult, stepIndex])
+  }, [handleRedo, handleUndo, isPlayback, solverResult, stepIndex])
 
   const clearSelectionState = useCallback(() => {
     setSelectedNodeId(null)
@@ -266,6 +379,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
   }
 
   const handleLoadPreset = (id: string) => {
+    recordHistory()
     setSolverResult(null)
     setIsPlaying(false)
     setStepIndex(0)
@@ -302,6 +416,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
         setNotice(`Limit of ${MAX_NODES} nodes reached. Delete a node first.`)
         return
       }
+      recordHistory()
       const label = getNextLabel(nodes)
       const id = `n-${label}-${Date.now().toString(36)}`
       const newNode: GraphNode = { id, label, value: 5, x, y }
@@ -312,7 +427,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
         setStartNodeId(id)
       }
     },
-    [nodes, startNodeId],
+    [nodes, recordHistory, startNodeId],
   )
 
   const handleNodeClick = useCallback(
@@ -328,12 +443,14 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
       }
 
       if (mode === 'start') {
+        recordHistory()
         setStartNodeId(nodeId)
         setPresetId('custom')
         return
       }
 
       if (mode === 'delete') {
+        recordHistory()
         setPresetId('custom')
         setNodes((current) => {
           const remaining = current.filter((node) => node.id !== nodeId)
@@ -360,6 +477,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
           return
         }
 
+        recordHistory()
         const key = edgeKey(connectSourceId, nodeId)
         setEdges((current) => {
           const exists = current.some((edge) => edgeKey(edge.source, edge.target) === key)
@@ -380,16 +498,17 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
         setConnectSourceId(null)
       }
     },
-    [connectSourceId, mode, selectedNodeId, startNodeId],
+    [connectSourceId, mode, recordHistory, selectedNodeId, startNodeId],
   )
 
   const handleEdgeClick = useCallback(
     (edgeId: string) => {
       if (mode !== 'delete' || isPlayback) return
+      recordHistory()
       setEdges((current) => current.filter((edge) => edge.id !== edgeId))
       setPresetId('custom')
     },
-    [isPlayback, mode],
+    [isPlayback, mode, recordHistory],
   )
 
   const handleUpdateNodeValue = (value: number) => {
@@ -411,6 +530,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
 
   const handleToggleConnection = (otherId: string) => {
     if (!selectedNodeId || selectedNodeId === otherId) return
+    recordHistory()
     const key = edgeKey(selectedNodeId, otherId)
     setEdges((current) => {
       const exists = current.some((edge) => edgeKey(edge.source, edge.target) === key)
@@ -432,6 +552,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
 
   const handleDeleteSelectedNode = () => {
     if (!selectedNodeId) return
+    recordHistory()
     const targetId = selectedNodeId
     setNodes((current) => {
       const remaining = current.filter((node) => node.id !== targetId)
@@ -593,6 +714,28 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
         ))}
         <option value="clear">Clear canvas</option>
       </select>
+
+      <button
+        type="button"
+        disabled={isPlayback || past.length === 0}
+        onClick={handleUndo}
+        title="Undo (Ctrl+Z)"
+        aria-label="Undo"
+        className="h-8 cursor-pointer rounded-md border border-hairline bg-surface px-2.5 text-xs font-medium text-primary hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        Undo
+      </button>
+
+      <button
+        type="button"
+        disabled={isPlayback || future.length === 0}
+        onClick={handleRedo}
+        title="Redo (Ctrl+Y)"
+        aria-label="Redo"
+        className="h-8 cursor-pointer rounded-md border border-hairline bg-surface px-2.5 text-xs font-medium text-primary hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        Redo
+      </button>
 
       <button
         type="button"
@@ -844,6 +987,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
                 type="text"
                 aria-label="Node label"
                 value={selectedNode.label}
+                onFocus={recordHistory}
                 onChange={(event) => handleUpdateNodeLabel(event.target.value)}
                 className="h-7 w-14 rounded border border-hairline bg-canvas px-2 font-mono text-xs font-semibold text-accent"
               />
@@ -854,6 +998,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
                 type="number"
                 aria-label={`Value for node ${selectedNode.label}`}
                 value={selectedNode.value}
+                onFocus={recordHistory}
                 onChange={(event) => handleUpdateNodeValue(Number(event.target.value))}
                 className="h-7 w-14 rounded border border-hairline bg-canvas px-1.5 text-center font-mono text-xs font-semibold text-primary"
               />
@@ -903,6 +1048,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
             type="button"
             disabled={startNodeId === selectedNode.id}
             onClick={() => {
+              recordHistory()
               setStartNodeId(selectedNode.id)
               setPresetId('custom')
             }}
@@ -923,10 +1069,19 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
   }
 
   return (
-    <main className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
+    <main
+      ref={mainRef}
+      style={
+        {
+          '--mobile-canvas-h': `${mobileCanvasPct}%`,
+          '--rail-w': `${desktopRailWidth}px`,
+        } as React.CSSProperties
+      }
+      className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row"
+    >
       <section
         aria-label="Graph workspace"
-        className="topo-grid relative flex min-h-0 h-[58%] shrink-0 flex-col border-b border-hairline lg:h-auto lg:flex-1 lg:border-r lg:border-b-0"
+        className="topo-grid relative flex min-h-0 h-[var(--mobile-canvas-h)] shrink-0 flex-col border-b border-hairline lg:h-auto lg:flex-1 lg:border-b-0"
       >
         <div className="pointer-events-none relative z-10 flex flex-col gap-1.5 border-b border-hairline bg-surface/60 p-2.5 lg:p-3.5">
           <div className="pointer-events-auto hidden w-full items-center justify-between gap-2 lg:flex">
@@ -970,6 +1125,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
             zoom={zoom}
             pan={pan}
             onViewChange={handleViewChange}
+            onMoveStart={recordHistory}
             onMoveNode={handleMoveNode}
             onNodeClick={handleNodeClick}
             onEdgeClick={handleEdgeClick}
@@ -984,14 +1140,40 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
         </div>
       </section>
 
-      <div className="flex h-[6%] min-h-[38px] shrink-0 items-center gap-2 border-b border-hairline bg-surface px-3 lg:hidden">
+      <div
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label="Resize graph and bottom panel"
+        onPointerDown={(event) => startResize('row', event)}
+        onPointerMove={moveResize}
+        onPointerUp={endResize}
+        onPointerCancel={endResize}
+        className="flex h-4 shrink-0 cursor-row-resize touch-none items-center justify-center border-b border-hairline bg-subtle/60 hover:bg-subtle lg:hidden"
+      >
+        <span aria-hidden="true" className="h-1 w-10 rounded-full bg-muted/60" />
+      </div>
+
+      <div className="flex h-9 shrink-0 items-center gap-2 border-b border-hairline bg-surface px-3 lg:hidden">
         <span className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
         <p className="truncate font-mono text-xs text-primary">{tickerText}</p>
       </div>
 
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize inspector sidebar"
+        onPointerDown={(event) => startResize('col', event)}
+        onPointerMove={moveResize}
+        onPointerUp={endResize}
+        onPointerCancel={endResize}
+        className="hidden w-1.5 shrink-0 cursor-col-resize items-center justify-center border-r border-l border-hairline bg-canvas hover:bg-accent/30 lg:flex"
+      >
+        <span aria-hidden="true" className="h-10 w-0.5 rounded-full bg-muted/50" />
+      </div>
+
       <aside
         aria-label="Sandbox inspector"
-        className="flex min-h-0 h-[36%] flex-col bg-surface lg:h-auto lg:w-[340px] lg:shrink-0"
+        className="flex min-h-0 flex-1 flex-col bg-surface lg:h-auto lg:w-[var(--rail-w)] lg:flex-none lg:shrink-0"
       >
         <div
           role="tablist"
