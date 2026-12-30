@@ -449,6 +449,16 @@ export function GraphCanvas({
     offsetY: number
     moved: boolean
   } | null>(null)
+  const lastBgTapRef = useRef<{ time: number; x: number; y: number } | null>(null)
+  const lastAddedAtRef = useRef<number>(0)
+
+  const addNodeAtClientPoint = (svg: SVGSVGElement, clientX: number, clientY: number) => {
+    const now = Date.now()
+    if (now - lastAddedAtRef.current < 250) return
+    lastAddedAtRef.current = now
+    const pt = clientToSvgPoint(svg, clientX, clientY)
+    onCanvasAdd(clamp(Math.round(pt.x), 40, 960), clamp(Math.round(pt.y), 40, 560))
+  }
 
   const nodeById = new Map(nodes.map((node) => [node.id, node]))
   const evalByNodeId = new Map<string, NeighborEvaluation>()
@@ -556,6 +566,11 @@ export function GraphCanvas({
     if (!drag || drag.pointerId !== event.pointerId) return
 
     if (drag.kind === 'pan') {
+      const moveDist = Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY)
+      if (!drag.moved && moveDist > 6) {
+        drag.moved = true
+      }
+      if (!drag.moved) return
       const rect = svg.getBoundingClientRect()
       const vw = 1000 / zoom
       const vh = 600 / zoom
@@ -599,6 +614,24 @@ export function GraphCanvas({
 
     if (drag.kind === 'node' && !drag.moved && drag.nodeId) {
       onNodeClick(drag.nodeId)
+      return
+    }
+
+    if (drag.kind === 'pan' && !drag.moved && !isPlayback && svg) {
+      const now = Date.now()
+      const last = lastBgTapRef.current
+      if (
+        last &&
+        now - last.time <= 320 &&
+        Math.hypot(event.clientX - last.x, event.clientY - last.y) <= 28
+      ) {
+        lastBgTapRef.current = null
+        addNodeAtClientPoint(svg, event.clientX, event.clientY)
+      } else {
+        lastBgTapRef.current = { time: now, x: event.clientX, y: event.clientY }
+      }
+    } else if (drag.kind === 'pan' && drag.moved) {
+      lastBgTapRef.current = null
     }
   }
 
@@ -616,8 +649,7 @@ export function GraphCanvas({
     if (target.getAttribute('data-canvas-bg') !== 'true') return
 
     if (!isPlayback && mode === 'add') {
-      const pt = clientToSvgPoint(svg, event.clientX, event.clientY)
-      onCanvasAdd(clamp(Math.round(pt.x), 40, 960), clamp(Math.round(pt.y), 40, 560))
+      addNodeAtClientPoint(svg, event.clientX, event.clientY)
       return
     }
 
@@ -665,7 +697,20 @@ export function GraphCanvas({
         !isPlayback && mode === 'add' ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'
       }`}
     >
-      <rect x={-500} y={-500} width={2000} height={1600} fill="transparent" data-canvas-bg="true" />
+      <rect
+        x={-500}
+        y={-500}
+        width={2000}
+        height={1600}
+        fill="transparent"
+        data-canvas-bg="true"
+        onDoubleClick={(event) => {
+          if (isPlayback || mode === 'add') return
+          const svg = svgRef.current
+          if (!svg) return
+          addNodeAtClientPoint(svg, event.clientX, event.clientY)
+        }}
+      />
 
       <g>
         {edges.map((edge) => {
