@@ -7,6 +7,7 @@ interface TopBarProps {
   onSelectView: (view: AppView) => void
   theme: ThemeMode
   onToggleTheme: (origin?: ThemeOrigin) => void
+  onStartTour: () => void
 }
 
 const TABS: { id: AppView; label: string }[] = [
@@ -15,7 +16,13 @@ const TABS: { id: AppView; label: string }[] = [
   { id: 'guide', label: 'Guide' },
 ]
 
-export function TopBar({ activeView, onSelectView, theme, onToggleTheme }: TopBarProps) {
+export function TopBar({
+  activeView,
+  onSelectView,
+  theme,
+  onToggleTheme,
+  onStartTour,
+}: TopBarProps) {
   const activeIndex = Math.max(0, TABS.findIndex((tab) => tab.id === activeView))
 
   return (
@@ -58,6 +65,7 @@ export function TopBar({ activeView, onSelectView, theme, onToggleTheme }: TopBa
       </a>
 
       <nav
+        data-tour="top-tabs"
         aria-label="Primary view"
         role="tablist"
         className="relative grid grid-cols-3 items-center justify-self-center rounded-lg border border-hairline bg-canvas p-0.5"
@@ -86,41 +94,53 @@ export function TopBar({ activeView, onSelectView, theme, onToggleTheme }: TopBa
         })}
       </nav>
 
-      <button
-        type="button"
-        onClick={(event) => {
-          const rect = event.currentTarget.getBoundingClientRect()
-          onToggleTheme({
-            x: rect.left + rect.width / 2,
-            y: rect.top + rect.height / 2,
-          })
-        }}
-        aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-        title={theme === 'dark' ? 'Light theme' : 'Dark theme'}
-        className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center justify-self-end rounded-md border border-hairline bg-canvas text-muted hover:bg-subtle hover:text-primary"
-      >
-        {theme === 'dark' ? (
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <circle cx="12" cy="12" r="4" stroke="currentColor" strokeWidth="1.75" />
-            <path
-              d="M12 2.5V5M12 19V21.5M4.5 12H2.5M21.5 12H19.5M5.3 5.3L7 7M17 17L18.7 18.7M18.7 5.3L17 7M7 17L5.3 18.7"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              strokeLinecap="round"
-            />
-          </svg>
-        ) : (
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path
-              d="M20 14.5A8 8 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"
-              stroke="currentColor"
-              strokeWidth="1.75"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        )}
-      </button>
+      <div data-tour="header-actions" className="flex shrink-0 items-center gap-1.5 justify-self-end">
+        <button
+          type="button"
+          onClick={onStartTour}
+          aria-label="Open website tutorial"
+          title="Tutorial"
+          className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md border border-hairline bg-canvas font-mono text-xs font-semibold text-muted hover:bg-subtle hover:text-primary"
+        >
+          ?
+        </button>
+
+        <button
+          type="button"
+          onClick={(event) => {
+            const rect = event.currentTarget.getBoundingClientRect()
+            onToggleTheme({
+              x: rect.left + rect.width / 2,
+              y: rect.top + rect.height / 2,
+            })
+          }}
+          aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+          title={theme === 'dark' ? 'Light theme' : 'Dark theme'}
+          className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md border border-hairline bg-canvas text-muted hover:bg-subtle hover:text-primary"
+        >
+          {theme === 'dark' ? (
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" stroke="currentColor" strokeWidth="1.75" />
+              <path
+                d="M12 2.5V5M12 19V21.5M4.5 12H2.5M21.5 12H19.5M5.3 5.3L7 7M17 17L18.7 18.7M18.7 5.3L17 7M7 17L5.3 18.7"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+              />
+            </svg>
+          ) : (
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="M20 14.5A8 8 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          )}
+        </button>
+      </div>
     </header>
   )
 }

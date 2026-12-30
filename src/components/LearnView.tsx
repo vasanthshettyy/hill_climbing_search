@@ -545,6 +545,7 @@ export function LearnView() {
       <div className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col gap-2.5 lg:gap-3">
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
           <div
+            data-tour="learn-tabs"
             role="tablist"
             aria-label="Learning scenarios"
             className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5"
@@ -603,7 +604,10 @@ export function LearnView() {
           </button>
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-md border border-hairline bg-surface px-3 py-2">
+        <div
+          data-tour="learn-actions"
+          className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-md border border-hairline bg-surface px-3 py-2"
+        >
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded border border-hairline bg-canvas px-2 py-1 font-mono text-[11px] font-semibold text-primary">
               Moves {currentMoves}
@@ -679,6 +683,7 @@ export function LearnView() {
         </div>
 
         <section
+          data-tour="learn-stage"
           aria-label={`${activeScenario.title} interactive stage`}
           className="topo-grid relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-hairline"
         >
@@ -929,6 +934,7 @@ export function LearnView() {
         </section>
 
         <div
+          data-tour="learn-decision"
           aria-live="polite"
           className="flex h-11 shrink-0 items-center gap-2.5 rounded-md border border-hairline bg-surface px-3.5"
         >

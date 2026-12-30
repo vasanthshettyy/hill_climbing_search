@@ -3,7 +3,7 @@ import { ALGORITHM_GUIDE } from '../data/algorithmGuide'
 export function GuideView() {
   return (
     <main className="min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-8 sm:px-6 lg:py-12">
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-12 pb-12">
+      <div data-tour="guide-content" className="mx-auto flex w-full max-w-3xl flex-col gap-12 pb-12">
         <header className="flex flex-col gap-3 border-b border-hairline pb-8">
           <h1 className="text-3xl font-bold tracking-[-0.03em] text-primary sm:text-4xl">
             How Hill Climbing Works

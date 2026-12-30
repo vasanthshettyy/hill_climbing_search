@@ -14,6 +14,7 @@ import { GraphCanvas, type EditorMode } from './GraphCanvas'
 
 interface SandboxViewProps {
   initialSharedState?: SharedGraphState | null
+  requestedMobileTab?: { tab: MobileDockTab; seq: number } | null
 }
 
 type MobileDockTab = 'build' | 'run' | 'steps'
@@ -70,7 +71,10 @@ function statusMeta(status: StepStatus): { label: string; colorClass: string } {
   return { label: 'START', colorClass: 'text-accent' }
 }
 
-export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
+export function SandboxView({
+  initialSharedState = null,
+  requestedMobileTab = null,
+}: SandboxViewProps) {
   const initial = useMemo(() => {
     if (initialSharedState) {
       return {
@@ -116,6 +120,12 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
   const [isPlaying, setIsPlaying] = useState<boolean>(false)
   const [speed, setSpeed] = useState<SpeedOption>(1)
   const [mobileTab, setMobileTab] = useState<MobileDockTab>('build')
+
+  useEffect(() => {
+    if (requestedMobileTab) {
+      setMobileTab(requestedMobileTab.tab)
+    }
+  }, [requestedMobileTab])
   const [zoom, setZoom] = useState<number>(1)
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
   const [past, setPast] = useState<GraphSnapshot[]>([])
@@ -1002,12 +1012,12 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
         className="topo-grid relative flex min-h-0 h-[var(--mobile-canvas-h)] shrink-0 flex-col border-b border-hairline lg:h-auto lg:flex-1 lg:border-b-0"
       >
         <div className="pointer-events-none relative z-10 hidden items-center justify-between gap-2 border-b border-hairline bg-surface/60 px-3.5 py-2 lg:flex">
-          <div className="pointer-events-auto">{renderPresetActions()}</div>
+          <div data-tour="sandbox-presets" className="pointer-events-auto">{renderPresetActions()}</div>
           <p className="max-w-md truncate text-xs text-muted">{contextHint}</p>
         </div>
 
-        <div className="relative min-h-0 flex-1 px-2 pb-2 lg:px-4 lg:pb-4">
-          <div className="pointer-events-auto absolute top-2.5 right-2.5 z-20 lg:top-3 lg:right-3">
+        <div data-tour="sandbox-canvas" className="relative min-h-0 flex-1 px-2 pb-2 lg:px-4 lg:pb-4">
+          <div data-tour="sandbox-undo" className="pointer-events-auto absolute top-2.5 right-2.5 z-20 lg:top-3 lg:right-3">
             {renderUndoRedoButtons()}
           </div>
 
@@ -1034,7 +1044,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
             onCanvasAdd={handleCanvasAdd}
           />
 
-          <div className="pointer-events-auto absolute right-2.5 bottom-2.5 z-20 lg:right-3 lg:bottom-3">
+          <div data-tour="sandbox-zoom" className="pointer-events-auto absolute right-2.5 bottom-2.5 z-20 lg:right-3 lg:bottom-3">
             {renderZoomControls()}
           </div>
 
@@ -1047,6 +1057,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
       </section>
 
       <div
+        data-tour="sandbox-resize-mobile"
         role="separator"
         aria-orientation="horizontal"
         aria-label="Resize graph and bottom panel"
@@ -1065,6 +1076,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
       </div>
 
       <div
+        data-tour="sandbox-resize-desktop"
         role="separator"
         aria-orientation="vertical"
         aria-label="Resize inspector sidebar"
@@ -1078,6 +1090,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
       </div>
 
       <aside
+        data-tour="sandbox-dock-mobile"
         aria-label="Sandbox inspector"
         className="flex min-h-0 flex-1 flex-col bg-surface lg:h-auto lg:w-[var(--rail-w)] lg:flex-none lg:shrink-0"
       >
@@ -1105,21 +1118,23 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
         </div>
 
         <div className="hidden min-h-0 flex-1 flex-col overflow-hidden lg:flex">
-          <section className="shrink-0 border-b border-hairline p-4">
-            <h2 className="mb-3 text-[11px] font-semibold tracking-[0.08em] text-muted uppercase">
-              Algorithm
-            </h2>
-            {renderAlgorithmControls()}
-          </section>
+          <div data-tour="sandbox-run-desktop" className="shrink-0">
+            <section className="shrink-0 border-b border-hairline p-4">
+              <h2 className="mb-3 text-[11px] font-semibold tracking-[0.08em] text-muted uppercase">
+                Algorithm
+              </h2>
+              {renderAlgorithmControls()}
+            </section>
 
-          <section className="shrink-0 border-b border-hairline p-4">
-            <h2 className="mb-3 text-[11px] font-semibold tracking-[0.08em] text-muted uppercase">
-              Playback
-            </h2>
-            {renderPlaybackControls()}
-          </section>
+            <section className="shrink-0 border-b border-hairline p-4">
+              <h2 className="mb-3 text-[11px] font-semibold tracking-[0.08em] text-muted uppercase">
+                Playback
+              </h2>
+              {renderPlaybackControls()}
+            </section>
+          </div>
 
-          <section className="flex min-h-0 flex-1 flex-col p-4">
+          <section data-tour="sandbox-trace-desktop" className="flex min-h-0 flex-1 flex-col p-4">
             <div className="mb-3 flex shrink-0 items-center justify-between">
               <h2 className="text-[11px] font-semibold tracking-[0.08em] text-muted uppercase">
                 Step Trace
@@ -1136,7 +1151,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
 
         <div className="min-h-0 flex-1 overflow-y-auto p-3 lg:hidden">
           {mobileTab === 'build' && (
-            <div className="flex flex-col gap-2.5">
+            <div data-tour="sandbox-presets-mobile" className="flex flex-col gap-2.5">
               {selectedNode && !isPlayback && mode === 'move' ? (
                 <div className="flex flex-col gap-2.5 rounded-lg border border-hairline bg-canvas p-2.5">
                   {renderNodeEditor()}
