@@ -30,14 +30,6 @@ const MAX_HISTORY = 40
 const MAX_SIDEWAYS_STEPS = 3
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 
-const MODE_BUTTONS: { id: EditorMode; label: string }[] = [
-  { id: 'move', label: 'Move' },
-  { id: 'add', label: 'Add' },
-  { id: 'connect', label: 'Link' },
-  { id: 'start', label: 'Start' },
-  { id: 'delete', label: 'Delete' },
-]
-
 const DOCK_TABS: { id: MobileDockTab; label: string }[] = [
   { id: 'build', label: 'Build' },
   { id: 'run', label: 'Run' },
@@ -368,16 +360,6 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
     setNotice(null)
   }, [])
 
-  const handleSelectMode = (nextMode: EditorMode) => {
-    if (isPlayback) return
-    setMode(nextMode)
-    setConnectSourceId(null)
-    if (nextMode !== 'move') {
-      setSelectedNodeId(null)
-    }
-    setNotice(null)
-  }
-
   const handleLoadPreset = (id: string) => {
     recordHistory()
     setSolverResult(null)
@@ -390,7 +372,7 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
       setNodes([])
       setEdges([])
       setStartNodeId('')
-      setMode('add')
+      setMode('move')
       return
     }
 
@@ -623,16 +605,8 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
     if (activeStep && solverResult) {
       return `Step ${activeStep.stepIndex + 1}/${solverResult.steps.length} · ${activeStep.explanation}`
     }
-    if (mode === 'move') return 'Drag to move. Tap node to edit value.'
-    if (mode === 'add') return `Tap canvas to add node (${nodes.length}/${MAX_NODES}).`
-    if (mode === 'connect') {
-      return connectSourceId
-        ? 'Tap second node to toggle edge.'
-        : 'Tap first node to link.'
-    }
-    if (mode === 'start') return 'Tap a node to set start.'
-    return 'Tap a node or edge to delete.'
-  }, [activeStep, connectSourceId, mode, nodes.length, notice, solverResult])
+    return 'Double-click/tap to add. Drag to move. Tap node to edit.'
+  }, [activeStep, notice, solverResult])
 
   const tickerText = activeStep && solverResult
     ? `Step ${activeStep.stepIndex + 1}/${solverResult.steps.length} · ${activeStep.explanation}`
@@ -674,31 +648,8 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
     }
   }
 
-  const renderModeToolbar = (compact = false) => (
+  const renderPresetActions = () => (
     <div className="flex flex-wrap items-center gap-1.5">
-      <div className="inline-flex items-center gap-0.5 rounded-md border border-hairline bg-surface/95 p-0.5">
-        {MODE_BUTTONS.map((btn) => {
-          const isActive = !isPlayback && mode === btn.id
-          return (
-            <button
-              key={btn.id}
-              type="button"
-              disabled={isPlayback}
-              onClick={() => handleSelectMode(btn.id)}
-              className={`h-7 cursor-pointer rounded-[5px] font-medium disabled:cursor-not-allowed disabled:opacity-45 ${
-                compact ? 'px-2.5 text-xs' : 'px-2.5 text-xs'
-              } ${
-                isActive
-                  ? 'bg-accent-soft text-accent'
-                  : 'text-muted hover:bg-subtle hover:text-primary'
-              }`}
-            >
-              {btn.label}
-            </button>
-          )
-        })}
-      </div>
-
       <select
         aria-label="Graph preset"
         value={presetId}
@@ -717,28 +668,6 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
 
       <button
         type="button"
-        disabled={isPlayback || past.length === 0}
-        onClick={handleUndo}
-        title="Undo (Ctrl+Z)"
-        aria-label="Undo"
-        className="h-8 cursor-pointer rounded-md border border-hairline bg-surface px-2.5 text-xs font-medium text-primary hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-40"
-      >
-        Undo
-      </button>
-
-      <button
-        type="button"
-        disabled={isPlayback || future.length === 0}
-        onClick={handleRedo}
-        title="Redo (Ctrl+Y)"
-        aria-label="Redo"
-        className="h-8 cursor-pointer rounded-md border border-hairline bg-surface px-2.5 text-xs font-medium text-primary hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-40"
-      >
-        Redo
-      </button>
-
-      <button
-        type="button"
         disabled={nodes.length === 0 || !startNodeId}
         onClick={handleShareLink}
         className={`h-8 cursor-pointer rounded-md border px-2.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-45 ${
@@ -748,6 +677,61 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
         }`}
       >
         {shareCopied ? 'Link Copied' : 'Copy Share Link'}
+      </button>
+    </div>
+  )
+
+  const renderUndoRedoButtons = () => (
+    <div className="flex items-center gap-1.5">
+      <button
+        type="button"
+        disabled={isPlayback || past.length === 0}
+        onClick={handleUndo}
+        title="Undo (Ctrl+Z)"
+        aria-label="Undo"
+        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-hairline bg-surface/95 text-primary hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path
+            d="M9 14L4 9L9 4"
+            stroke="currentColor"
+            strokeWidth="1.9"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M20 20v-7a4 4 0 0 0-4-4H4"
+            stroke="currentColor"
+            strokeWidth="1.9"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      </button>
+      <button
+        type="button"
+        disabled={isPlayback || future.length === 0}
+        onClick={handleRedo}
+        title="Redo (Ctrl+Y)"
+        aria-label="Redo"
+        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-hairline bg-surface/95 text-primary hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path
+            d="M15 14L20 9L15 4"
+            stroke="currentColor"
+            strokeWidth="1.9"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M4 20v-7a4 4 0 0 1 4-4h12"
+            stroke="currentColor"
+            strokeWidth="1.9"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
       </button>
     </div>
   )
@@ -1083,32 +1067,16 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
         aria-label="Graph workspace"
         className="topo-grid relative flex min-h-0 h-[var(--mobile-canvas-h)] shrink-0 flex-col border-b border-hairline lg:h-auto lg:flex-1 lg:border-b-0"
       >
-        <div className="pointer-events-none relative z-10 flex flex-col gap-1.5 border-b border-hairline bg-surface/60 p-2.5 lg:p-3.5">
-          <div className="pointer-events-auto hidden w-full items-center justify-between gap-2 lg:flex">
-            {renderModeToolbar()}
-            {renderZoomControls()}
-          </div>
-          <div className="pointer-events-auto flex w-full items-center justify-between gap-2 lg:hidden">
-            <div className="flex items-center gap-2">
-              <span className="rounded-md border border-hairline bg-surface px-2.5 py-1 font-mono text-[11px] text-accent">
-                {isPlayback ? 'PLAYBACK' : mode.toUpperCase()}
-              </span>
-              {isPlayback && (
-                <button
-                  type="button"
-                  onClick={handleEditGraph}
-                  className="h-7 cursor-pointer rounded-md border border-hairline bg-surface px-2.5 text-[11px] font-medium text-primary"
-                >
-                  Edit Graph
-                </button>
-              )}
-            </div>
-            {renderZoomControls()}
-          </div>
-          <p className="max-w-xl truncate text-xs text-muted">{contextHint}</p>
+        <div className="pointer-events-none relative z-10 hidden items-center justify-between gap-2 border-b border-hairline bg-surface/60 px-3.5 py-2 lg:flex">
+          <div className="pointer-events-auto">{renderPresetActions()}</div>
+          <p className="max-w-md truncate text-xs text-muted">{contextHint}</p>
         </div>
 
         <div className="relative min-h-0 flex-1 px-2 pb-2 lg:px-4 lg:pb-4">
+          <div className="pointer-events-auto absolute top-2.5 right-2.5 z-20 lg:top-3 lg:right-3">
+            {renderUndoRedoButtons()}
+          </div>
+
           <GraphCanvas
             nodes={nodes}
             edges={edges}
@@ -1131,6 +1099,10 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
             onEdgeClick={handleEdgeClick}
             onCanvasAdd={handleCanvasAdd}
           />
+
+          <div className="pointer-events-auto absolute right-2.5 bottom-2.5 z-20 lg:right-3 lg:bottom-3">
+            {renderZoomControls()}
+          </div>
 
           {selectedNode && !isPlayback && mode === 'move' && (
             <div className="absolute bottom-3 left-4 z-20 hidden w-full max-w-sm flex-col gap-2.5 rounded-lg border border-hairline bg-surface p-3 lg:flex">
@@ -1230,25 +1202,76 @@ export function SandboxView({ initialSharedState = null }: SandboxViewProps) {
 
         <div className="min-h-0 flex-1 overflow-y-auto p-3 lg:hidden">
           {mobileTab === 'build' && (
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-2.5">
               {selectedNode && !isPlayback && mode === 'move' ? (
                 <div className="flex flex-col gap-2.5 rounded-lg border border-hairline bg-canvas p-2.5">
                   {renderNodeEditor()}
                 </div>
               ) : (
                 <>
-                  <h2 className="text-[11px] font-semibold tracking-[0.08em] text-muted uppercase">
-                    Tools & Presets
-                  </h2>
-                  {renderModeToolbar(true)}
-                  <button
-                    type="button"
-                    disabled={nodes.length === 0 || !startNodeId || isPlayback}
-                    onClick={handleRunSearch}
-                    className="h-8 w-full cursor-pointer rounded-md bg-accent px-3 text-xs font-semibold text-on-accent disabled:cursor-not-allowed disabled:opacity-45"
-                  >
-                    Run Search
-                  </button>
+                  <p className="text-[11px] text-muted">{contextHint}</p>
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+                    <select
+                      aria-label="Graph preset"
+                      value={presetId}
+                      disabled={isPlayback}
+                      onChange={(event) => handleLoadPreset(event.target.value)}
+                      className="h-8 min-w-0 cursor-pointer rounded-md border border-hairline bg-canvas px-2.5 text-xs font-medium text-primary disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      {presetId === 'custom' && <option value="custom">Custom</option>}
+                      {GRAPH_PRESETS.map((preset) => (
+                        <option key={preset.id} value={preset.id}>
+                          {preset.name}
+                        </option>
+                      ))}
+                      <option value="clear">Clear canvas</option>
+                    </select>
+                    <button
+                      type="button"
+                      disabled={nodes.length === 0 || !startNodeId}
+                      onClick={handleShareLink}
+                      className={`h-8 cursor-pointer rounded-md border px-2.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-45 ${
+                        shareCopied
+                          ? 'border-positive bg-canvas text-positive'
+                          : 'border-hairline bg-canvas text-primary hover:bg-subtle'
+                      }`}
+                    >
+                      {shareCopied ? 'Copied' : 'Share'}
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      disabled={isPlayback}
+                      onClick={() =>
+                        handleCanvasAdd(
+                          Math.round(300 + (nodes.length * 47) % 420),
+                          Math.round(180 + (nodes.length * 37) % 240),
+                        )
+                      }
+                      className="h-8 cursor-pointer rounded-md border border-hairline bg-canvas px-3 text-xs font-medium text-primary hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      + Add Node
+                    </button>
+                    {isPlayback ? (
+                      <button
+                        type="button"
+                        onClick={handleEditGraph}
+                        className="h-8 cursor-pointer rounded-md border border-hairline bg-subtle px-3 text-xs font-semibold text-primary"
+                      >
+                        Edit Graph
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={nodes.length === 0 || !startNodeId}
+                        onClick={handleRunSearch}
+                        className="h-8 cursor-pointer rounded-md bg-accent px-3 text-xs font-semibold text-on-accent disabled:cursor-not-allowed disabled:opacity-45"
+                      >
+                        Run Search
+                      </button>
+                    )}
+                  </div>
                 </>
               )}
             </div>
