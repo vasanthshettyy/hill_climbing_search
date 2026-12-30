@@ -49,6 +49,7 @@ export function useTheme() {
     const doc = document as Document & {
       startViewTransition?: (callback: () => void) => {
         ready: Promise<void>
+        finished: Promise<void>
       }
     }
 
@@ -61,11 +62,13 @@ export function useTheme() {
       Math.max(origin.x, window.innerWidth - origin.x),
       Math.max(origin.y, window.innerHeight - origin.y),
     )
-    const endDiameter = endRadius * 2.8
+    const endDiameter = endRadius * 4.8
     const startX = origin.x
     const startY = origin.y
     const endX = origin.x - endDiameter / 2
     const endY = origin.y - endDiameter / 2
+
+    document.documentElement.classList.add('theme-switching')
 
     const transition = doc.startViewTransition(() => {
       document.documentElement.dataset.theme = next
@@ -81,11 +84,16 @@ export function useTheme() {
           webkitMaskPosition: [`${startX}px ${startY}px`, `${endX}px ${endY}px`],
         } as Keyframe[] | PropertyIndexedKeyframes,
         {
-          duration: 550,
+          duration: 900,
           easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          fill: 'forwards',
           pseudoElement: '::view-transition-new(root)',
         },
       )
+    })
+
+    transition.finished.finally(() => {
+      document.documentElement.classList.remove('theme-switching')
     })
   }
 
