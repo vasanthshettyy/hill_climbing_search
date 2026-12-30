@@ -15,8 +15,16 @@ export interface GuidePoint {
   detail: string
 }
 
+export interface GuideWorkedStep {
+  step: number
+  current: string
+  neighbors: string
+  decision: string
+}
+
 export interface AlgorithmGuide {
   coreSteps: GuideCoreStep[]
+  workedExample: GuideWorkedStep[]
   variants: GuideVariant[]
   advantages: GuidePoint[]
   disadvantages: GuidePoint[]
@@ -44,6 +52,26 @@ export const ALGORITHM_GUIDE: AlgorithmGuide = {
       number: '4',
       title: 'Terminate',
       detail: 'Stop when no neighbor improves the score (or when the sideways step cap runs out).',
+    },
+  ],
+  workedExample: [
+    {
+      step: 1,
+      current: 'A (3)',
+      neighbors: 'B (8, +5), C (5, +2)',
+      decision: 'Move to B (8). Steepest-Ascent compares all neighbors and picks the largest gain (+5).',
+    },
+    {
+      step: 2,
+      current: 'B (8)',
+      neighbors: 'A (3, -5), D (10, +2), E (6, -2)',
+      decision: 'Move to D (10). Only D improves on 8, so B and A are discarded permanently.',
+    },
+    {
+      step: 3,
+      current: 'D (10)',
+      neighbors: 'B (8, -2), F (7, -3)',
+      decision: 'Stop at D (10). Every neighbor is lower, so the algorithm treats 10 as its goal and returns it.',
     },
   ],
   variants: [

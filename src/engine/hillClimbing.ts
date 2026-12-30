@@ -243,7 +243,7 @@ export function solveHillClimbing(
           ? options.allowSideways
             ? `The best neighbors tie ${current.value} and sideways moves are exhausted (${sidewaysCount}/${options.maxSidewaysSteps}) or already visited, leaving the search unable to detect a better slope beyond this flat region.`
             : `The best neighbors tie ${current.value} and sideways moves are disabled, leaving the algorithm unable to detect a better slope beyond this flat region.`
-          : `Every neighbor is ${worseWord} than ${current.value}, forcing a stop even though ${globalBestValue} exists elsewhere. Hill Climbing cannot backtrack or look beyond immediate neighbors.`
+          : `Stuck at a local ${optimumWord}: every neighbor is ${worseWord} than ${current.value}, and Hill Climbing cannot backtrack or look beyond immediate neighbors (even though ${globalBestValue} exists elsewhere).`
 
     steps.push({
       stepIndex: steps.length,
