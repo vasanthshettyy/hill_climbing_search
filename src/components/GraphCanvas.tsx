@@ -2,6 +2,7 @@ import { memo, useRef } from 'react'
 import type { GraphEdge, GraphNode, NeighborEvaluation, SolverStep, StepStatus } from '../types/graph'
 
 export type EditorMode = 'move' | 'add' | 'connect' | 'start' | 'delete'
+export type StepPhase = 'scan' | 'decide' | 'move'
 
 interface GraphCanvasProps {
   nodes: GraphNode[]
@@ -12,6 +13,9 @@ interface GraphCanvasProps {
   selectedNodeId: string | null
   connectSourceId: string | null
   activeStep: SolverStep | null
+  stepPhase: StepPhase
+  moveDurationMs?: number
+  scanDurationMs?: number
   traversedEdgeKeys: Set<string>
   traversedNodeIds: Set<string>
   finalStatus: StepStatus | null
@@ -75,7 +79,13 @@ interface EdgeItemProps {
   source: GraphNode
   target: GraphNode
   isTraversed: boolean
+  isMovingHere: boolean
   neighborEval: NeighborEvaluation | null
+  isBestEdge: boolean
+  scanKey: string | null
+  stepPhase: StepPhase
+  scanOrder: number
+  scanDurationMs: number
   isDimmed: boolean
   isDeleteMode: boolean
   onEdgeClick: (edgeId: string) => void
@@ -86,7 +96,13 @@ const EdgeItem = memo(function EdgeItem({
   source,
   target,
   isTraversed,
+  isMovingHere,
   neighborEval,
+  isBestEdge,
+  scanKey,
+  stepPhase,
+  scanOrder,
+  scanDurationMs,
   isDimmed,
   isDeleteMode,
   onEdgeClick,
@@ -94,23 +110,34 @@ const EdgeItem = memo(function EdgeItem({
   let stroke = 'var(--border-hairline)'
   let strokeWidth = 2
   let dashArray: string | undefined
+  let edgeOpacity = isDimmed ? 0.28 : 1
+  const showBestEmphasis = neighborEval && isBestEdge && (stepPhase === 'decide' || stepPhase === 'move')
 
   if (isTraversed) {
     stroke = 'var(--accent)'
     strokeWidth = 3.5
   } else if (neighborEval) {
-    strokeWidth = 2
-    dashArray = '6 4'
-    stroke = neighborEval.isBetter
-      ? 'var(--positive)'
-      : neighborEval.isEqual
-        ? 'var(--accent)'
-        : 'var(--text-muted)'
+    if (showBestEmphasis) {
+      stroke = 'var(--positive)'
+      strokeWidth = 3.25
+      dashArray = undefined
+    } else {
+      strokeWidth = 2
+      dashArray = '6 4'
+      stroke = neighborEval.isBetter
+        ? 'var(--positive)'
+        : neighborEval.isEqual
+          ? 'var(--accent)'
+          : 'var(--text-muted)'
+      if (stepPhase === 'decide' || stepPhase === 'move') {
+        edgeOpacity = 0.52
+      }
+    }
   }
 
   return (
     <g
-      style={{ opacity: isDimmed ? 0.35 : 1, transition: 'opacity 200ms ease-out' }}
+      style={{ opacity: edgeOpacity, transition: 'opacity 220ms ease-out' }}
       className={isDeleteMode ? 'cursor-pointer' : undefined}
       onPointerDown={(event) => {
         if (!isDeleteMode) return
@@ -136,8 +163,41 @@ const EdgeItem = memo(function EdgeItem({
         strokeWidth={strokeWidth}
         strokeDasharray={dashArray}
         strokeLinecap="round"
-        style={{ transition: 'stroke 150ms ease-out, stroke-width 150ms ease-out' }}
+        style={{ transition: 'stroke 180ms ease-out, opacity 200ms ease-out' }}
       />
+      {neighborEval && scanKey && (
+        <line
+          key={`scan-${scanKey}`}
+          x1={source.x}
+          y1={source.y}
+          x2={target.x}
+          y2={target.y}
+          pathLength={1}
+          stroke={showBestEmphasis ? 'var(--positive)' : stroke}
+          strokeWidth={showBestEmphasis ? 3.5 : 2.75}
+          strokeLinecap="round"
+          className="hc-edge-scan"
+          style={{
+            animationDelay: `${Math.min(scanOrder * Math.round(scanDurationMs * 0.16), Math.round(scanDurationMs * 0.6))}ms`,
+            pointerEvents: 'none',
+          }}
+        />
+      )}
+      {isMovingHere && scanKey && (
+        <line
+          key={`move-${scanKey}`}
+          x1={source.x}
+          y1={source.y}
+          x2={target.x}
+          y2={target.y}
+          pathLength={1}
+          stroke="var(--accent)"
+          strokeWidth={4}
+          strokeLinecap="round"
+          className="hc-edge-draw"
+          style={{ pointerEvents: 'none' }}
+        />
+      )}
     </g>
   )
 })
@@ -151,6 +211,8 @@ interface NodeItemProps {
   isTraversed: boolean
   isBestNext: boolean
   isDimmed: boolean
+  pulseKey: number | null
+  stepPhase: StepPhase
   neighborEval: NeighborEvaluation | null
   finalBadge: { label: string; color: string; bg: string } | null
   isDeleteMode: boolean
@@ -168,6 +230,8 @@ const NodeItem = memo(function NodeItem({
   isTraversed,
   isBestNext,
   isDimmed,
+  pulseKey,
+  stepPhase,
   neighborEval,
   finalBadge,
   isDeleteMode,
@@ -178,6 +242,7 @@ const NodeItem = memo(function NodeItem({
   let circleFill = 'var(--bg-surface)'
   let circleStroke = 'var(--border-hairline)'
   let strokeWidth = 1.75
+  const showBest = isBestNext && (stepPhase === 'decide' || stepPhase === 'move')
 
   if (finalBadge) {
     circleStroke = finalBadge.color
@@ -185,6 +250,10 @@ const NodeItem = memo(function NodeItem({
     circleFill = 'var(--bg-subtle)'
   } else if (isCurrent) {
     circleStroke = 'var(--accent)'
+    strokeWidth = 2.5
+    circleFill = 'var(--bg-subtle)'
+  } else if (showBest) {
+    circleStroke = 'var(--positive)'
     strokeWidth = 2.5
     circleFill = 'var(--bg-subtle)'
   } else if (isConnectSource) {
@@ -212,7 +281,7 @@ const NodeItem = memo(function NodeItem({
 
   const badgeWidth = finalBadge ? Math.max(finalBadge.label.length * 6.8 + 16, 76) : 0
   const neighborTag = neighborEval
-    ? isBestNext
+    ? showBest
       ? { label: 'BEST', color: 'var(--positive)' }
       : neighborEval.isBetter
         ? { label: '↑', color: 'var(--positive)' }
@@ -227,7 +296,7 @@ const NodeItem = memo(function NodeItem({
       role="button"
       tabIndex={0}
       aria-label={`Node ${node.label}, value ${node.value}${isStart ? ', start node' : ''}${isCurrent ? ', current node' : ''}`}
-      style={{ opacity: isDimmed ? 0.35 : 1, transition: 'opacity 200ms ease-out' }}
+      style={{ opacity: isDimmed ? 0.28 : 1, transition: 'opacity 220ms ease-out' }}
       className={cursorClass}
       onPointerDown={(event) => onPointerDown(event, node)}
       onKeyDown={(event) => {
@@ -238,6 +307,18 @@ const NodeItem = memo(function NodeItem({
       }}
     >
       <circle r={42} fill="transparent" />
+
+      {isCurrent && pulseKey !== null && (
+        <circle
+          key={`pulse-${pulseKey}`}
+          r={34}
+          fill="none"
+          stroke={finalBadge ? finalBadge.color : 'var(--accent)'}
+          strokeWidth={2.5}
+          className="hc-ring-pulse"
+          style={{ pointerEvents: 'none' }}
+        />
+      )}
 
       {isCurrent && (
         <circle
@@ -253,8 +334,9 @@ const NodeItem = memo(function NodeItem({
           r={39}
           fill="none"
           stroke={evalStroke}
-          strokeWidth={2.25}
-          strokeDasharray="5 4"
+          strokeWidth={showBest ? 2.75 : 2.25}
+          strokeDasharray={showBest ? undefined : '5 4'}
+          style={{ transition: 'stroke 180ms ease-out' }}
         />
       )}
 
@@ -348,62 +430,74 @@ const NodeItem = memo(function NodeItem({
       )}
 
       {finalBadge && (
-        <g transform="translate(0, -51)" style={{ pointerEvents: 'none' }}>
-          <rect
-            x={-badgeWidth / 2}
-            y={-10}
-            width={badgeWidth}
-            height={20}
-            rx={4}
-            fill={finalBadge.bg}
-            stroke={finalBadge.color}
-            strokeWidth={1.25}
-          />
-          <text
-            y={0.5}
-            textAnchor="middle"
-            dominantBaseline="central"
-            fill={finalBadge.color}
-            style={{
-              fontSize: '10px',
-              fontWeight: 600,
-              letterSpacing: '0.06em',
-              fontFamily: 'var(--font-mono)',
-              userSelect: 'none',
-            }}
-          >
-            {finalBadge.label}
-          </text>
+        <g
+          key={`final-${finalBadge.label}`}
+          transform="translate(0, -51)"
+          style={{ pointerEvents: 'none' }}
+        >
+          <g className="hc-badge-pop">
+            <rect
+              x={-badgeWidth / 2}
+              y={-10}
+              width={badgeWidth}
+              height={20}
+              rx={4}
+              fill={finalBadge.bg}
+              stroke={finalBadge.color}
+              strokeWidth={1.25}
+            />
+            <text
+              y={0.5}
+              textAnchor="middle"
+              dominantBaseline="central"
+              fill={finalBadge.color}
+              style={{
+                fontSize: '10px',
+                fontWeight: 600,
+                letterSpacing: '0.06em',
+                fontFamily: 'var(--font-mono)',
+                userSelect: 'none',
+              }}
+            >
+              {finalBadge.label}
+            </text>
+          </g>
         </g>
       )}
 
       {!finalBadge && neighborTag && (
-        <g transform="translate(0, -48)" style={{ pointerEvents: 'none' }}>
-          <rect
-            x={neighborTag.label.length > 1 ? -24 : -13}
-            y={-9.5}
-            width={neighborTag.label.length > 1 ? 48 : 26}
-            height={19}
-            rx={4}
-            fill="var(--bg-surface)"
-            stroke={neighborTag.color}
-            strokeWidth={1.25}
-          />
-          <text
-            y={0.5}
-            textAnchor="middle"
-            dominantBaseline="central"
-            fill={neighborTag.color}
-            style={{
-              fontSize: '10px',
-              fontWeight: 700,
-              letterSpacing: '0.04em',
-              fontFamily: 'var(--font-mono)',
-              userSelect: 'none',
-            }}
-          >
-            {neighborTag.label}
-          </text>
+        <g
+          key={`tag-${node.id}-${neighborTag.label}-${pulseKey ?? 'idle'}`}
+          transform="translate(0, -48)"
+          style={{ pointerEvents: 'none' }}
+        >
+          <g className="hc-badge-pop">
+            <rect
+              x={neighborTag.label.length > 1 ? -24 : -13}
+              y={-9.5}
+              width={neighborTag.label.length > 1 ? 48 : 26}
+              height={19}
+              rx={4}
+              fill="var(--bg-surface)"
+              stroke={neighborTag.color}
+              strokeWidth={1.25}
+            />
+            <text
+              y={0.5}
+              textAnchor="middle"
+              dominantBaseline="central"
+              fill={neighborTag.color}
+              style={{
+                fontSize: '10px',
+                fontWeight: 700,
+                letterSpacing: '0.04em',
+                fontFamily: 'var(--font-mono)',
+                userSelect: 'none',
+              }}
+            >
+              {neighborTag.label}
+            </text>
+          </g>
         </g>
       )}
     </g>
@@ -419,6 +513,9 @@ export function GraphCanvas({
   selectedNodeId,
   connectSourceId,
   activeStep,
+  stepPhase,
+  moveDurationMs = 420,
+  scanDurationMs = 340,
   traversedEdgeKeys,
   traversedNodeIds,
   finalStatus,
@@ -464,14 +561,25 @@ export function GraphCanvas({
 
   const nodeById = new Map(nodes.map((node) => [node.id, node]))
   const evalByNodeId = new Map<string, NeighborEvaluation>()
+  const evalOrderByNodeId = new Map<string, number>()
   if (activeStep) {
-    for (const evaluation of activeStep.evaluatedNeighbors) {
+    activeStep.evaluatedNeighbors.forEach((evaluation, index) => {
       evalByNodeId.set(evaluation.nodeId, evaluation)
-    }
+      evalOrderByNodeId.set(evaluation.nodeId, index)
+    })
   }
 
   const finalBadge =
-    isPlayback && isFinalStep && finalStatus ? badgeMeta(finalStatus) : null
+    isPlayback && isFinalStep && finalStatus && (stepPhase === 'decide' || stepPhase === 'move')
+      ? badgeMeta(finalStatus)
+      : null
+
+  const climberTargetNode =
+    isPlayback && activeStep
+      ? stepPhase === 'move' && activeStep.nextNodeId
+        ? nodeById.get(activeStep.nextNodeId) ?? nodeById.get(activeStep.currentNodeId) ?? null
+        : nodeById.get(activeStep.currentNodeId) ?? null
+      : null
 
   const cursorClass = isPlayback
     ? 'cursor-default'
@@ -688,6 +796,12 @@ export function GraphCanvas({
       ref={svgRef}
       viewBox={`${pan.x} ${pan.y} ${vw} ${vh}`}
       preserveAspectRatio="xMidYMid meet"
+      style={
+        {
+          '--hc-move-ms': `${moveDurationMs}ms`,
+          '--hc-scan-ms': `${scanDurationMs}ms`,
+        } as React.CSSProperties
+      }
       onPointerDown={handleSvgPointerDown}
       onPointerMove={handleSvgPointerMove}
       onPointerUp={handleSvgPointerUp}
@@ -732,6 +846,18 @@ export function GraphCanvas({
               : evalByNodeId.get(edge.source) ?? null
             : null
 
+          const otherNodeId = neighborEval
+            ? edge.source === activeStep!.currentNodeId
+              ? edge.target
+              : edge.source
+            : null
+          const isBestEdge =
+            activeStep !== null && otherNodeId !== null && activeStep.nextNodeId === otherNodeId
+          const isMovingHere = isBestEdge && stepPhase === 'move'
+          const scanKey =
+            activeStep && isCurrentToNeighbor ? `${activeStep.stepIndex}-${edge.id}` : null
+          const scanOrder = otherNodeId ? evalOrderByNodeId.get(otherNodeId) ?? 0 : 0
+
           const isTraversed = traversedEdgeKeys.has(edgeKey(edge.source, edge.target))
           const isDimmed = isPlayback && activeStep !== null && !isTraversed && !isCurrentToNeighbor
 
@@ -739,10 +865,16 @@ export function GraphCanvas({
             <EdgeItem
               key={edge.id}
               edge={edge}
-              source={source}
-              target={target}
+              source={edge.source === activeStep?.currentNodeId ? source : target}
+              target={edge.source === activeStep?.currentNodeId ? target : source}
               isTraversed={isTraversed}
+              isMovingHere={isMovingHere}
               neighborEval={neighborEval}
+              isBestEdge={isBestEdge}
+              scanKey={scanKey}
+              stepPhase={stepPhase}
+              scanOrder={scanOrder}
+              scanDurationMs={scanDurationMs}
               isDimmed={isDimmed}
               isDeleteMode={!isPlayback && mode === 'delete'}
               onEdgeClick={onEdgeClick}
@@ -769,6 +901,8 @@ export function GraphCanvas({
               isTraversed={isTraversed}
               isBestNext={isBestNext}
               isDimmed={isDimmed}
+              pulseKey={isCurrent && activeStep ? activeStep.stepIndex : null}
+              stepPhase={stepPhase}
               neighborEval={evalItem}
               finalBadge={isCurrent ? finalBadge : null}
               isDeleteMode={!isPlayback && mode === 'delete'}
@@ -781,6 +915,32 @@ export function GraphCanvas({
           )
         })}
       </g>
+
+      {climberTargetNode && (
+        <g
+          aria-hidden="true"
+          className="hc-climber"
+          style={{
+            transform: `translate(${climberTargetNode.x}px, ${climberTargetNode.y}px)`,
+            pointerEvents: 'none',
+          }}
+        >
+          <circle
+            r={37}
+            fill="none"
+            stroke="var(--accent)"
+            strokeWidth={3}
+          />
+          <circle
+            cx={0}
+            cy={-37}
+            r={5}
+            fill="var(--accent)"
+            stroke="var(--bg-surface)"
+            strokeWidth={2}
+          />
+        </g>
+      )}
     </svg>
   )
 }
