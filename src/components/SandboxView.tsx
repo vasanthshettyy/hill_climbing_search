@@ -10,7 +10,7 @@ import type {
   SolverResult,
   StepStatus,
 } from '../types/graph'
-import { GraphCanvas, type EditorMode } from './GraphCanvas'
+import { GraphCanvas, type EditorMode, type StepPhase } from './GraphCanvas'
 
 interface SandboxViewProps {
   initialSharedState?: SharedGraphState | null
@@ -117,8 +117,12 @@ export function SandboxView({
 
   const [solverResult, setSolverResult] = useState<SolverResult | null>(null)
   const [stepIndex, setStepIndex] = useState<number>(0)
+  const [highestStepSeen, setHighestStepSeen] = useState<number>(0)
+  const [stepPhase, setStepPhase] = useState<StepPhase>('decide')
   const [isPlaying, setIsPlaying] = useState<boolean>(false)
   const [speed, setSpeed] = useState<SpeedOption>(1)
+  const desktopTraceRef = useRef<HTMLDivElement | null>(null)
+  const mobileDockScrollRef = useRef<HTMLDivElement | null>(null)
   const [mobileTab, setMobileTab] = useState<MobileDockTab>('build')
 
   useEffect(() => {
@@ -298,18 +302,63 @@ export function SandboxView({
 
   useEffect(() => {
     if (!isPlaying || !solverResult) return
-    const delay = Math.round(950 / speed)
-    const timer = window.setInterval(() => {
-      setStepIndex((current) => {
-        if (current >= solverResult.steps.length - 1) {
-          setIsPlaying(false)
-          return current
-        }
-        return current + 1
-      })
-    }, delay)
-    return () => window.clearInterval(timer)
-  }, [isPlaying, solverResult, speed])
+    const step = solverResult.steps[stepIndex]
+    if (!step) {
+      setIsPlaying(false)
+      return
+    }
+
+    if (stepPhase === 'scan') {
+      const timer = window.setTimeout(() => {
+        setStepPhase('decide')
+      }, Math.round(520 / speed))
+      return () => window.clearTimeout(timer)
+    }
+
+    if (stepPhase === 'decide') {
+      if (!step.nextNodeId || stepIndex >= solverResult.steps.length - 1) {
+        setIsPlaying(false)
+        return
+      }
+      const timer = window.setTimeout(() => {
+        setStepPhase('move')
+      }, Math.round(480 / speed))
+      return () => window.clearTimeout(timer)
+    }
+
+    const timer = window.setTimeout(() => {
+      const nextIndex = Math.min(solverResult.steps.length - 1, stepIndex + 1)
+      setStepIndex(nextIndex)
+      setHighestStepSeen((current) => Math.max(current, nextIndex))
+      setStepPhase('scan')
+    }, Math.round(460 / speed))
+    return () => window.clearTimeout(timer)
+  }, [isPlaying, solverResult, speed, stepIndex, stepPhase])
+
+  useEffect(() => {
+    if (!solverResult) return
+    const containers = [desktopTraceRef.current, mobileDockScrollRef.current]
+    for (const container of containers) {
+      if (!container || container.offsetParent === null) continue
+      const activeEl = container.querySelector<HTMLElement>(`[data-step-item="${stepIndex}"]`)
+      if (!activeEl) continue
+      const containerRect = container.getBoundingClientRect()
+      const activeRect = activeEl.getBoundingClientRect()
+      const top = activeRect.top - containerRect.top + container.scrollTop
+      const bottom = top + activeRect.height
+      if (bottom > container.scrollTop + container.clientHeight) {
+        container.scrollTo({
+          top: bottom - container.clientHeight + 8,
+          behavior: 'smooth',
+        })
+      } else if (top < container.scrollTop) {
+        container.scrollTo({
+          top: Math.max(0, top - 8),
+          behavior: 'smooth',
+        })
+      }
+    }
+  }, [solverResult, stepIndex, mobileTab])
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -344,19 +393,31 @@ export function SandboxView({
       if (event.code === 'Space') {
         event.preventDefault()
         setIsPlaying((playing) => {
-          if (!playing && stepIndex >= solverResult.steps.length - 1) {
-            setStepIndex(0)
+          if (!playing) {
+            if (stepIndex >= solverResult.steps.length - 1) {
+              setStepIndex(0)
+              setHighestStepSeen(0)
+            }
+            setStepPhase('scan')
+          } else {
+            setStepPhase('decide')
           }
           return !playing
         })
       } else if (event.key === 'ArrowLeft') {
         event.preventDefault()
         setIsPlaying(false)
+        setStepPhase('decide')
         setStepIndex((current) => Math.max(0, current - 1))
       } else if (event.key === 'ArrowRight') {
         event.preventDefault()
         setIsPlaying(false)
-        setStepIndex((current) => Math.min(solverResult.steps.length - 1, current + 1))
+        setStepPhase('decide')
+        setStepIndex((current) => {
+          const next = Math.min(solverResult.steps.length - 1, current + 1)
+          setHighestStepSeen((prev) => Math.max(prev, next))
+          return next
+        })
       }
     }
 
@@ -570,42 +631,72 @@ export function SandboxView({
       allowSideways,
       maxSidewaysSteps: MAX_SIDEWAYS_STEPS,
     })
+    const reduceMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
     setSolverResult(result)
     setStepIndex(0)
-    setIsPlaying(false)
+    setHighestStepSeen(0)
+    setStepPhase(reduceMotion ? 'decide' : 'scan')
+    setIsPlaying(!reduceMotion)
     clearSelectionState()
-    setMobileTab('run')
+    setMobileTab('steps')
   }
 
   const handleEditGraph = () => {
     setSolverResult(null)
     setIsPlaying(false)
+    setStepPhase('decide')
     setStepIndex(0)
+    setHighestStepSeen(0)
+  }
+
+  const handleSkipToAnswer = () => {
+    if (!solverResult) return
+    const lastIndex = solverResult.steps.length - 1
+    setIsPlaying(false)
+    setStepPhase('decide')
+    setStepIndex(lastIndex)
+    setHighestStepSeen(lastIndex)
   }
 
   const handleTogglePlay = () => {
     if (!solverResult) return
-    if (!isPlaying && stepIndex >= solverResult.steps.length - 1) {
-      setStepIndex(0)
+    if (!isPlaying) {
+      if (stepIndex >= solverResult.steps.length - 1) {
+        setStepIndex(0)
+        setHighestStepSeen(0)
+      }
+      setStepPhase('scan')
+      setIsPlaying(true)
+    } else {
+      setIsPlaying(false)
+      setStepPhase('decide')
     }
-    setIsPlaying((playing) => !playing)
   }
 
   const handleStepBack = () => {
     if (!solverResult) return
     setIsPlaying(false)
+    setStepPhase('decide')
     setStepIndex((current) => Math.max(0, current - 1))
   }
 
   const handleStepForward = () => {
     if (!solverResult) return
     setIsPlaying(false)
-    setStepIndex((current) => Math.min(solverResult.steps.length - 1, current + 1))
+    setStepPhase('decide')
+    setStepIndex((current) => {
+      const next = Math.min(solverResult.steps.length - 1, current + 1)
+      setHighestStepSeen((prev) => Math.max(prev, next))
+      return next
+    })
   }
 
   const handleResetPlayback = () => {
     if (!solverResult) return
     setIsPlaying(false)
+    setStepPhase('decide')
     setStepIndex(0)
   }
 
@@ -810,7 +901,17 @@ export function SandboxView({
       <div className="flex items-center justify-between gap-2">
         <span className="font-mono text-[11px] text-muted">
           {solverResult
-            ? `Step ${stepIndex + 1} / ${solverResult.steps.length}`
+            ? `Step ${stepIndex + 1} / ${solverResult.steps.length}${
+                isPlaying
+                  ? stepPhase === 'scan'
+                    ? ' · Scanning'
+                    : stepPhase === 'move'
+                      ? ' · Moving'
+                      : ' · Choosing'
+                  : isFinalStep
+                    ? ' · Done'
+                    : ''
+              }`
             : 'No active run'}
         </span>
         <div className="inline-flex items-center rounded-md border border-hairline bg-canvas p-0.5">
@@ -831,6 +932,16 @@ export function SandboxView({
           ))}
         </div>
       </div>
+
+      {isPlayback && !isFinalStep && (
+        <button
+          type="button"
+          onClick={handleSkipToAnswer}
+          className="h-8 w-full cursor-pointer rounded-md border border-accent bg-accent-soft px-3 text-xs font-semibold text-accent hover:opacity-90"
+        >
+          Skip to Answer
+        </button>
+      )}
     </div>
   )
 
@@ -839,67 +950,96 @@ export function SandboxView({
       return (
         <div className="rounded-md border border-hairline bg-canvas p-3">
           <p className="font-mono text-xs text-muted">
-            Click Run Search to record the step trace.
+            Click Run Search to animate each step and record explanations.
           </p>
         </div>
       )
     }
 
+    const visibleCount = Math.min(
+      solverResult.steps.length,
+      Math.max(highestStepSeen, stepIndex) + 1,
+    )
+    const visibleSteps = solverResult.steps.slice(0, visibleCount)
+    const hasHiddenSteps = visibleCount < solverResult.steps.length
+
     return (
-      <ol className="flex flex-col gap-2">
-        {solverResult.steps.map((step) => {
-          const isActive = step.stepIndex === stepIndex
-          const meta = statusMeta(step.status)
-          return (
-            <li key={step.stepIndex} className="min-w-0">
-              <button
-                type="button"
-                onClick={() => {
-                  setIsPlaying(false)
-                  setStepIndex(step.stepIndex)
-                }}
-                style={{ whiteSpace: 'normal' }}
-                className={`w-full min-w-0 cursor-pointer rounded-md border p-2.5 text-left whitespace-normal ${
-                  isActive
-                    ? 'border-accent bg-accent-soft'
-                    : 'border-hairline bg-canvas hover:bg-subtle'
-                }`}
+      <div className="flex flex-col gap-2">
+        <ol className="flex flex-col gap-2">
+          {visibleSteps.map((step) => {
+            const isActive = step.stepIndex === stepIndex
+            const meta = statusMeta(step.status)
+            return (
+              <li
+                key={step.stepIndex}
+                data-step-item={step.stepIndex}
+                className="hc-step-in min-w-0"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-[11px] font-semibold text-primary">
-                      #{step.stepIndex + 1}
-                    </span>
-                    <span className={`font-mono text-[10px] font-semibold tracking-[0.05em] ${meta.colorClass}`}>
-                      {meta.label}
-                    </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsPlaying(false)
+                    setStepPhase('decide')
+                    setStepIndex(step.stepIndex)
+                  }}
+                  style={{ whiteSpace: 'normal' }}
+                  className={`w-full min-w-0 cursor-pointer rounded-md border p-2.5 text-left whitespace-normal ${
+                    isActive
+                      ? 'border-accent bg-accent-soft'
+                      : 'border-hairline bg-canvas hover:bg-subtle'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-[11px] font-semibold text-primary">
+                        #{step.stepIndex + 1}
+                      </span>
+                      <span className={`font-mono text-[10px] font-semibold tracking-[0.05em] ${meta.colorClass}`}>
+                        {meta.label}
+                      </span>
+                    </div>
+                    {step.reasoning.delta !== null && (
+                      <span
+                        className={`font-mono text-[11px] font-semibold ${
+                          step.reasoning.delta > 0
+                            ? 'text-positive'
+                            : step.reasoning.delta < 0
+                              ? 'text-danger'
+                              : 'text-accent'
+                        }`}
+                      >
+                        Δ {step.reasoning.delta > 0 ? `+${step.reasoning.delta}` : step.reasoning.delta}
+                      </span>
+                    )}
                   </div>
-                  {step.reasoning.delta !== null && (
-                    <span
-                      className={`font-mono text-[11px] font-semibold ${
-                        step.reasoning.delta > 0
-                          ? 'text-positive'
-                          : step.reasoning.delta < 0
-                            ? 'text-danger'
-                            : 'text-accent'
-                      }`}
-                    >
-                      Δ {step.reasoning.delta > 0 ? `+${step.reasoning.delta}` : step.reasoning.delta}
-                    </span>
-                  )}
-                </div>
-                <p className="mt-1.5 font-mono text-[11px] leading-relaxed text-primary">
-                  {step.reasoning.comparison}
-                </p>
-                <p className="mt-1 text-xs leading-relaxed text-muted">
-                  <strong className="text-primary">Why: </strong>
-                  {step.reasoning.why}
-                </p>
-              </button>
-            </li>
-          )
-        })}
-      </ol>
+                  <p className="mt-1.5 font-mono text-[11px] leading-relaxed text-primary">
+                    {step.reasoning.comparison}
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-muted">
+                    <strong className="text-primary">Why: </strong>
+                    {step.reasoning.why}
+                  </p>
+                </button>
+              </li>
+            )
+          })}
+        </ol>
+
+        {hasHiddenSteps && (
+          <div className="flex items-center justify-between gap-2 rounded-md border border-dashed border-hairline bg-canvas px-2.5 py-2">
+            <span className="font-mono text-[11px] text-muted">
+              Showing {visibleCount} of {solverResult.steps.length} steps
+            </span>
+            <button
+              type="button"
+              onClick={handleSkipToAnswer}
+              className="h-7 cursor-pointer rounded border border-accent bg-accent-soft px-2 text-[11px] font-semibold text-accent hover:opacity-90"
+            >
+              Skip
+            </button>
+          </div>
+        )}
+      </div>
     )
   }
 
@@ -1030,6 +1170,9 @@ export function SandboxView({
             selectedNodeId={selectedNodeId}
             connectSourceId={connectSourceId}
             activeStep={activeStep}
+            stepPhase={stepPhase}
+            moveDurationMs={isPlaying ? Math.round(420 / speed) : 300}
+            scanDurationMs={Math.round(340 / speed)}
             traversedEdgeKeys={traversedEdgeKeys}
             traversedNodeIds={traversedNodeIds}
             finalStatus={solverResult?.finalStatus ?? null}
@@ -1070,11 +1213,22 @@ export function SandboxView({
         <span aria-hidden="true" className="h-1 w-10 rounded-full bg-muted/60" />
       </div>
 
-      <div className="flex min-h-[36px] shrink-0 items-start gap-2 border-b border-hairline bg-surface px-3 py-2 lg:hidden">
-        <span className="mt-1.5 inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
-        <p className="min-w-0 flex-1 font-mono text-xs leading-relaxed break-words text-primary">
-          {tickerText}
-        </p>
+      <div className="flex min-h-[36px] shrink-0 items-start justify-between gap-2 border-b border-hairline bg-surface px-3 py-2 lg:hidden">
+        <div className="flex min-w-0 flex-1 items-start gap-2">
+          <span className="mt-1.5 inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
+          <p className="min-w-0 flex-1 font-mono text-xs leading-relaxed break-words text-primary">
+            {tickerText}
+          </p>
+        </div>
+        {isPlayback && !isFinalStep && (
+          <button
+            type="button"
+            onClick={handleSkipToAnswer}
+            className="h-7 shrink-0 cursor-pointer rounded border border-accent bg-accent-soft px-2.5 text-[11px] font-semibold text-accent"
+          >
+            Skip
+          </button>
+        )}
       </div>
 
       <div
@@ -1147,11 +1301,19 @@ export function SandboxView({
                 </span>
               )}
             </div>
-            <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto pr-0.5">{renderStepTrace()}</div>
+            <div
+              ref={desktopTraceRef}
+              className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto pr-0.5"
+            >
+              {renderStepTrace()}
+            </div>
           </section>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto p-3 lg:hidden">
+        <div
+          ref={mobileDockScrollRef}
+          className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto p-3 lg:hidden"
+        >
           {mobileTab === 'build' && (
             <div data-tour="sandbox-presets-mobile" className="flex flex-col gap-2.5">
               {selectedNode && !isPlayback && mode === 'move' ? (
