@@ -311,7 +311,7 @@ export function SandboxView({
     if (stepPhase === 'scan') {
       const timer = window.setTimeout(() => {
         setStepPhase('decide')
-      }, Math.round(520 / speed))
+      }, Math.round(780 / speed))
       return () => window.clearTimeout(timer)
     }
 
@@ -322,7 +322,7 @@ export function SandboxView({
       }
       const timer = window.setTimeout(() => {
         setStepPhase('move')
-      }, Math.round(480 / speed))
+      }, Math.round(1050 / speed))
       return () => window.clearTimeout(timer)
     }
 
@@ -331,7 +331,7 @@ export function SandboxView({
       setStepIndex(nextIndex)
       setHighestStepSeen((current) => Math.max(current, nextIndex))
       setStepPhase('scan')
-    }, Math.round(460 / speed))
+    }, Math.round(640 / speed))
     return () => window.clearTimeout(timer)
   }, [isPlaying, solverResult, speed, stepIndex, stepPhase])
 
@@ -983,7 +983,7 @@ export function SandboxView({
                     setStepIndex(step.stepIndex)
                   }}
                   style={{ whiteSpace: 'normal' }}
-                  className={`w-full min-w-0 cursor-pointer rounded-md border p-2.5 text-left whitespace-normal ${
+                  className={`relative w-full min-w-0 cursor-pointer overflow-hidden rounded-md border p-2.5 text-left whitespace-normal ${
                     isActive
                       ? 'border-accent bg-accent-soft'
                       : 'border-hairline bg-canvas hover:bg-subtle'
@@ -1019,6 +1019,20 @@ export function SandboxView({
                     <strong className="text-primary">Why: </strong>
                     {step.reasoning.why}
                   </p>
+                  {isActive && isPlaying && (
+                    <span
+                      key={`phase-${step.stepIndex}-${stepPhase}-${speed}`}
+                      aria-hidden="true"
+                      className="hc-phase-bar absolute right-0 bottom-0 left-0 h-0.5 bg-accent"
+                      style={
+                        {
+                          '--hc-phase-ms': `${Math.round(
+                            (stepPhase === 'scan' ? 780 : stepPhase === 'decide' ? 1050 : 640) / speed,
+                          )}ms`,
+                        } as React.CSSProperties
+                      }
+                    />
+                  )}
                 </button>
               </li>
             )
@@ -1171,8 +1185,8 @@ export function SandboxView({
             connectSourceId={connectSourceId}
             activeStep={activeStep}
             stepPhase={stepPhase}
-            moveDurationMs={isPlaying ? Math.round(420 / speed) : 300}
-            scanDurationMs={Math.round(340 / speed)}
+            moveDurationMs={isPlaying ? Math.round(600 / speed) : 360}
+            scanDurationMs={Math.round(480 / speed)}
             traversedEdgeKeys={traversedEdgeKeys}
             traversedNodeIds={traversedNodeIds}
             finalStatus={solverResult?.finalStatus ?? null}

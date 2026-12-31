@@ -213,6 +213,7 @@ interface NodeItemProps {
   isDimmed: boolean
   pulseKey: number | null
   stepPhase: StepPhase
+  currentValue: number | null
   neighborEval: NeighborEvaluation | null
   finalBadge: { label: string; color: string; bg: string } | null
   isDeleteMode: boolean
@@ -232,6 +233,7 @@ const NodeItem = memo(function NodeItem({
   isDimmed,
   pulseKey,
   stepPhase,
+  currentValue,
   neighborEval,
   finalBadge,
   isDeleteMode,
@@ -280,15 +282,19 @@ const NodeItem = memo(function NodeItem({
   }
 
   const badgeWidth = finalBadge ? Math.max(finalBadge.label.length * 6.8 + 16, 76) : 0
+  const evalDelta = neighborEval && currentValue !== null ? neighborEval.value - currentValue : null
+  const deltaText =
+    evalDelta === null ? '' : evalDelta > 0 ? `+${evalDelta}` : `${evalDelta}`
   const neighborTag = neighborEval
     ? showBest
-      ? { label: 'BEST', color: 'var(--positive)' }
+      ? { label: evalDelta !== null ? `BEST ${deltaText}` : 'BEST', color: 'var(--positive)' }
       : neighborEval.isBetter
-        ? { label: '↑', color: 'var(--positive)' }
+        ? { label: evalDelta !== null ? `↑ ${deltaText}` : '↑', color: 'var(--positive)' }
         : neighborEval.isEqual
-          ? { label: '=', color: 'var(--accent)' }
-          : { label: '↓', color: 'var(--text-muted)' }
+          ? { label: evalDelta !== null ? `= ${deltaText}` : '=', color: 'var(--accent)' }
+          : { label: evalDelta !== null ? `↓ ${deltaText}` : '↓', color: 'var(--text-muted)' }
     : null
+  const neighborTagWidth = neighborTag ? Math.max(neighborTag.label.length * 6.8 + 14, 34) : 0
 
   return (
     <g
@@ -322,10 +328,24 @@ const NodeItem = memo(function NodeItem({
 
       {isCurrent && (
         <circle
+          key={`cur-halo-${pulseKey ?? 'idle'}`}
           r={40}
           fill="var(--accent-soft)"
           stroke={finalBadge ? finalBadge.color : 'var(--accent)'}
           strokeWidth={2}
+          className={pulseKey !== null ? 'hc-land-pop' : undefined}
+        />
+      )}
+
+      {!isCurrent && showBest && pulseKey !== null && (
+        <circle
+          key={`win-${pulseKey}`}
+          r={35}
+          fill="none"
+          stroke="var(--positive)"
+          strokeWidth={2.5}
+          className="hc-winner-pulse"
+          style={{ pointerEvents: 'none' }}
         />
       )}
 
@@ -473,14 +493,14 @@ const NodeItem = memo(function NodeItem({
         >
           <g className="hc-badge-pop">
             <rect
-              x={neighborTag.label.length > 1 ? -24 : -13}
+              x={-neighborTagWidth / 2}
               y={-9.5}
-              width={neighborTag.label.length > 1 ? 48 : 26}
+              width={neighborTagWidth}
               height={19}
               rx={4}
               fill="var(--bg-surface)"
               stroke={neighborTag.color}
-              strokeWidth={1.25}
+              strokeWidth={showBest ? 1.75 : 1.25}
             />
             <text
               y={0.5}
@@ -901,8 +921,15 @@ export function GraphCanvas({
               isTraversed={isTraversed}
               isBestNext={isBestNext}
               isDimmed={isDimmed}
-              pulseKey={isCurrent && activeStep ? activeStep.stepIndex : null}
+              pulseKey={
+                isCurrent && activeStep
+                  ? activeStep.stepIndex
+                  : isBestNext && activeStep
+                    ? activeStep.stepIndex
+                    : null
+              }
               stepPhase={stepPhase}
+              currentValue={activeStep ? nodeById.get(activeStep.currentNodeId)?.value ?? null : null}
               neighborEval={evalItem}
               finalBadge={isCurrent ? finalBadge : null}
               isDeleteMode={!isPlayback && mode === 'delete'}
@@ -926,6 +953,13 @@ export function GraphCanvas({
           }}
         >
           <circle
+            r={41}
+            fill="none"
+            stroke="var(--accent)"
+            strokeOpacity={0.3}
+            strokeWidth={5}
+          />
+          <circle
             r={37}
             fill="none"
             stroke="var(--accent)"
@@ -934,7 +968,7 @@ export function GraphCanvas({
           <circle
             cx={0}
             cy={-37}
-            r={5}
+            r={5.5}
             fill="var(--accent)"
             stroke="var(--bg-surface)"
             strokeWidth={2}
